@@ -1,0 +1,139 @@
+"use server";
+
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { validateSkillMd } from "@/lib/validators";
+import { generateEmbedding } from "@/lib/search";
+import { performSecurityScan } from "@/lib/security";
+import { parseFrontmatterFields, parseAgentList, generateSlug } from "@/lib/skill-utils";
+import { revalidatePath } from "next/cache";
+
+interface PublishResult {
+  success?: boolean;
+  skillId?: string;
+  error?: string;
+  validationErrors?: { line: number; field: string; message: string; suggestion?: string }[];
+}
+
+/**
+ * 发布 Skill Server Action
+ */
+export async function publishSkill(content: string): Promise<PublishResult> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { error: "请先登录" };
+  }
+
+  const userId = session.user.id;
+  const role = session.user.role;
+  if (role !== "DEVELOPER" && role !== "ADMIN") {
+    return { error: "需要 Developer 或 Admin 角色才能发布 Skill" };
+  }
+
+  // 1. 验证 SKILL_MD
+  const validation = validateSkillMd(content);
+  if (!validation.valid) {
+    return { error: "SKILL_MD 格式验证失败", validationErrors: validation.errors };
+  }
+
+  // 2. 解析 frontmatter
+  const fields = parseFrontmatterFields(content);
+  const name = fields.name;
+  const version = fields.version;
+  const description = fields.description;
+  const categorySlug = fields.category;
+  const agentsRaw = fields.supportedAgents || "";
+  const agents = parseAgentList(agentsRaw);
+
+  const slug = generateSlug(name);
+
+  // 检查 name 是否已存在
+  const existing = await prisma.skill.findUnique({ where: { name } });
+  if (existing) {
+    return { error: `Skill "${name}" 已存在，请使用其他名称` };
+  }
+
+  // 3. 生成 embedding（graceful failure）
+  let embedding: number[] | null = null;
+  try {
+    embedding = await generateEmbedding(`${name} ${description}`);
+  } catch (err) {
+    console.warn("[publish] embedding 生成失败，该 Skill 将无法被语义搜索命中:", err instanceof Error ? err.message : err);
+  }
+
+  // 4. 查找或创建分类
+  let category = await prisma.category.findUnique({ where: { slug: categorySlug } });
+  if (!category) {
+    category = await prisma.category.findFirst({ where: { slug: "other" } });
+  }
+  if (!category) {
+    category = await prisma.category.create({
+      data: { name: "其他", slug: "other", icon: "🔧" },
+    });
+  }
+
+  // 5. 在事务中创建 Skill + SkillVersion + SecurityReport
+  const validAgents = agents.filter((a) =>
+    ["CLAUDE", "CODEX", "GEMINI", "COPILOT", "CUSTOM"].includes(a)
+  ) as ("CLAUDE" | "CODEX" | "GEMINI" | "COPILOT" | "CUSTOM")[];
+
+  try {
+    const skill = await prisma.$transaction(async (tx) => {
+      // 创建 Skill 记录（先设为未发布，安全扫描通过后再发布）
+      const newSkill = await tx.skill.create({
+        data: {
+          name,
+          slug,
+          description,
+          content,
+          authorId: userId,
+          categoryId: category!.id,
+          supportedAgents: validAgents,
+          isPublished: false,
+          ...(embedding
+            ? {
+                embedding: {
+                  set: `[${embedding.join(",")}]`,
+                } as never,
+              }
+            : {}),
+        },
+      });
+
+      // 创建 SkillVersion
+      const skillVersion = await tx.skillVersion.create({
+        data: {
+          skillId: newSkill.id,
+          version,
+          content,
+          changelog: "初始发布",
+          isActive: true,
+        },
+      });
+
+      return { skill: newSkill, versionId: skillVersion.id };
+    });
+
+    // 事务完成后执行安全扫描
+    const scanResult = await performSecurityScan(skill.skill.id, skill.versionId, content);
+
+    // 高风险时返回警告
+    if (scanResult.riskLevel === "HIGH") {
+      revalidatePath("/publish");
+      return { error: "安全扫描检测到高风险项，发布已阻止，请修复后重新提交" };
+    }
+
+    // 安全扫描通过，设为已发布
+    await prisma.skill.update({
+      where: { id: skill.skill.id },
+      data: { isPublished: true },
+    });
+
+    revalidatePath("/publish");
+    revalidatePath("/");
+    return { success: true, skillId: skill.skill.id };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "发布失败，请稍后重试";
+    return { error: message };
+  }
+}

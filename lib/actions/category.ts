@@ -1,0 +1,78 @@
+"use server";
+
+import { prisma } from "@/lib/db";
+
+export async function getCategoryTree() {
+  const categories = await prisma.category.findMany({
+    where: { parentId: null },
+    include: {
+      children: {
+        include: {
+          _count: { select: { skills: true } },
+        },
+      },
+      _count: { select: { skills: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+
+  return categories.map((cat) => ({
+    id: cat.id,
+    name: cat.name,
+    slug: cat.slug,
+    icon: cat.icon,
+    skillCount:
+      cat._count.skills +
+      cat.children.reduce((sum, child) => sum + child._count.skills, 0),
+    children: cat.children.map((child) => ({
+      id: child.id,
+      name: child.name,
+      slug: child.slug,
+      icon: child.icon,
+      skillCount: child._count.skills,
+    })),
+  }));
+}
+
+export async function getCategorySkills(
+  slug: string,
+  page = 1,
+  limit = 20,
+  sortBy: "downloads" | "ratingAvg" | "createdAt" = "downloads"
+) {
+  const category = await prisma.category.findUnique({
+    where: { slug },
+    include: { children: { select: { id: true } } },
+  });
+
+  if (!category) return { skills: [], total: 0 };
+
+  const categoryIds = [category.id, ...category.children.map((c) => c.id)];
+
+  const [skills, total] = await Promise.all([
+    prisma.skill.findMany({
+      where: { categoryId: { in: categoryIds }, isPublished: true },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        downloads: true,
+        ratingAvg: true,
+        ratingCount: true,
+        supportedAgents: true,
+        author: { select: { name: true } },
+        category: { select: { name: true, slug: true } },
+        createdAt: true,
+      },
+      orderBy: { [sortBy]: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.skill.count({
+      where: { categoryId: { in: categoryIds }, isPublished: true },
+    }),
+  ]);
+
+  return { skills, total };
+}
