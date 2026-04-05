@@ -370,3 +370,32 @@ model ScrapedSkill {
   @@index([githubUrl])
   @@index([isFeatured])
 }
+
+// ─── Skill 内容详情（独立存储，按需拉取） ───────────
+
+model SkillContent {
+  id             String   @id @default(cuid())
+  scrapedSkillId String   @unique
+  skillMdContent String?
+  fileTree       Json?
+  fetchedAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([scrapedSkillId])
+}
+
+// ─── Agent 平台 ─────────────────────────────────────
+
+model Agent {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  name      String
+  skillDir  String
+  icon      String?
+  color     String?
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([isActive, sortOrder])
+}

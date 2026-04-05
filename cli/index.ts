@@ -22,11 +22,19 @@ async function main() {
 skillshub CLI - AI Agent Skills 市场命令行工具
 
 用法:
-  skillshub install <skill-name> [--version <ver>] [--agent <agent>]
-  skillshub uninstall <skill-name>
-  skillshub update <skill-name>
-  skillshub list
-  skillshub install-stack <stack-slug>
+  skillshub install <author/skill> --agent <agent>   安装 skill 到指定 agent
+  skillshub uninstall <author/skill>                 卸载 skill
+  skillshub update <author/skill> --agent <agent>    更新 skill
+  skillshub list                                     列出已安装的 skill
+  skillshub install-stack <stack-slug>               安装 skill stack
+
+支持的 agent:
+  claude, codex, gemini, opencode, openclaw, copilot,
+  cursor, windsurf, cline, roo, kiro, junie, augment, warp, goose
+
+示例:
+  skillshub install pskoett/self-improving-agent --agent claude
+  skillshub install steipete/github --agent kiro
 `)
     return
   }

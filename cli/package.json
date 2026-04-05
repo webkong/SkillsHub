@@ -1,0 +1,28 @@
+{
+  "name": "skillshub",
+  "version": "0.1.0",
+  "description": "AI Agent Skills 市场命令行工具",
+  "bin": {
+    "skillshub": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "ai",
+    "agent",
+    "skills",
+    "cli",
+    "claude",
+    "codex",
+    "gemini"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}

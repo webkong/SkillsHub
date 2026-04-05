@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import { cn } from "@/lib/utils"
 import { Loader2 } from "lucide-react"
 import { useSearchParams } from "next/navigation"
+import { skillUrl } from "@/lib/skill-url"
 
 type Dimension = "featured" | "hot" | "downloads" | "newest"
 
@@ -126,7 +127,7 @@ export function RankingsClient() {
             return (
               <a
                 key={`${item.id}-${item.rank}`}
-                href={`/skills/${item.id}`}
+                href={skillUrl(item.author, item.slug)}
                 className={cn(
                   "flex items-center gap-4 px-4 py-3 border-b border-border last:border-b-0 transition-colors hover:bg-muted/50",
                   isTop && "bg-primary/5"

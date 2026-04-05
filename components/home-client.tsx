@@ -2,6 +2,7 @@
 
 import { TerminalHero, defaultHeroCommands } from "@/components/terminal/terminal-hero"
 import { SearchBar } from "@/components/search-bar"
+import { skillUrl } from "@/lib/skill-url"
 
 const categoryIcons: Record<string, string> = {
   "data-ai": "🤖", development: "💻", tools: "🔧", "data-analysis": "📊",
@@ -45,7 +46,7 @@ function SkillCard({ skill }: { skill: ScrapedSkillData }) {
   const desc = skill.descriptionZh || skill.description
   const author = skill.author?.replace(/^@/, "") || "unknown"
   return (
-    <a href={`/skills/${skill.id}`}
+    <a href={skillUrl(skill.author, skill.slug)}
       className="rounded border border-border bg-card overflow-hidden hover:border-primary/50 transition-colors block">
       <div className="flex items-center gap-2 px-4 py-2 border-b border-border bg-muted/50">
         <span className="w-2.5 h-2.5 rounded-full bg-[#28c840] shrink-0" />

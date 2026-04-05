@@ -46,12 +46,12 @@ export async function fetchSkillInfo(
     ? `${config.apiUrl}/api/cli/install/${name}/${version}`
     : `${config.apiUrl}/api/cli/install/${name}`
   const res = await fetchWithRetry(url)
-  return res.json()
+  return res.json() as Promise<SkillInfo>
 }
 
 export async function fetchStackInfo(slug: string): Promise<StackInfo> {
   const config = loadConfig()
   const url = `${config.apiUrl}/api/cli/stack/${slug}`
   const res = await fetchWithRetry(url)
-  return res.json()
+  return res.json() as Promise<StackInfo>
 }

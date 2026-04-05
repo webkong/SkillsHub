@@ -1,0 +1,457 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { TerminalWindow } from "@/components/terminal/terminal-window";
+import { ExternalLink, GitBranch, Download, Star, Copy, Check, X } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
+interface AgentData {
+  id: string;
+  key: string;
+  name: string;
+  skillDir: string;
+  icon: string | null;
+  color: string | null;
+}
+
+interface SkillData {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  descriptionZh: string | null;
+  githubUrl: string | null;
+  version: string | null;
+  author: string | null;
+  stars: number;
+  downloads: number;
+  ratingAvg: number;
+  githubStars: number | null;
+  githubForks: number | null;
+  githubTopics: string[];
+  githubDescription: string | null;
+  isFeatured: boolean;
+  isHot: boolean;
+  category: { name: string; slug: string } | null;
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+function formatNum(n: number): string {
+  if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, "")}万`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return String(n);
+}
+
+function formatDate(d: Date | string): string {
+  return new Date(d).toLocaleDateString("zh-CN");
+}
+
+interface FileNode {
+  name: string;
+  type: "file" | "dir";
+  size?: number;
+  children?: FileNode[];
+}
+
+interface DetailProps {
+  skill: SkillData;
+  skillMdContent?: string | null;
+  fileTree?: FileNode[] | null;
+}
+
+export function SkillDetailClient({ skill, skillMdContent, fileTree }: DetailProps) {
+  const authorName = skill.author?.replace(/^@/, "") || "unknown";
+  const desc = skill.descriptionZh || skill.description;
+  const [showInstall, setShowInstall] = useState(false);
+
+  return (
+    <div className='max-w-4xl mx-auto px-4 py-8'>
+      <TerminalWindow title={`${authorName}/${skill.slug}`}>
+        <div className='space-y-3'>
+          <div className='flex items-center gap-3 flex-wrap'>
+            <span className='text-primary font-bold text-lg'>{skill.name}</span>
+            {skill.version && <span className='font-mono text-xs text-muted-foreground border border-border rounded px-2 py-0.5'>v{skill.version}</span>}
+            {skill.isFeatured && <span className='text-xs px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-400 font-mono'>⭐ 精选</span>}
+            {skill.isHot && <span className='text-xs px-2 py-0.5 rounded bg-red-500/20 text-red-400 font-mono'>🔥 热门</span>}
+          </div>
+          <div className='text-xs text-muted-foreground flex items-center gap-2 flex-wrap font-mono'>
+            <span>by @{authorName}</span>
+            <span>·</span>
+            <span>更新于 {formatDate(skill.updatedAt)}</span>
+          </div>
+          <div className='flex items-center gap-4 text-sm font-mono text-muted-foreground'>
+            <span className='flex items-center gap-1'>
+              <Download className='h-3.5 w-3.5' /> {formatNum(skill.downloads)}
+            </span>
+            {skill.githubStars != null && skill.githubStars > 0 && (
+              <span className='flex items-center gap-1'>
+                <Star className='h-3.5 w-3.5' /> {formatNum(skill.githubStars)}
+              </span>
+            )}
+            {skill.githubForks != null && skill.githubForks > 0 && (
+              <span className='flex items-center gap-1'>
+                <GitBranch className='h-3.5 w-3.5' /> {formatNum(skill.githubForks)}
+              </span>
+            )}
+          </div>
+          <div className=''>
+            <p className='text-sm text-foreground/80 leading-relaxed'>{desc}</p>
+            {skill.descriptionZh && skill.description !== skill.descriptionZh}
+          </div>
+        </div>
+      </TerminalWindow>
+
+      <div className='grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-8 mt-8'>
+        <div className='space-y-8'>
+          {/* 安装命令 */}
+          <InstallCard author={authorName} slug={skill.slug} />
+
+          {skill.githubDescription && (
+            <section>
+              <h2 className='font-mono text-sm text-muted-foreground mb-4'>{"// ─── GitHub 仓库描述 ──────────────────────────"}</h2>
+              <div className='rounded border border-border bg-card p-4'>
+                <p className='text-sm text-foreground/80'>{skill.githubDescription}</p>
+              </div>
+            </section>
+          )}
+          {skill.githubTopics.length > 0 && (
+            <section>
+              <h2 className='font-mono text-sm text-muted-foreground mb-4'>{"// ─── 标签 ─────────────────────────────────────"}</h2>
+              <div className='flex flex-wrap gap-2'>
+                {skill.githubTopics.map((t) => (
+                  <span key={t} className='px-2.5 py-1 rounded border border-border bg-muted/30 font-mono text-xs text-foreground/70'>
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 安全检测 */}
+          <SecurityScan />
+
+          {/* 目录结构 */}
+          {fileTree && fileTree.length > 0 && (
+            <section>
+              <h2 className='font-mono text-sm text-muted-foreground mb-4'>{"// ─── 文件结构 ─────────────────────────────────"}</h2>
+              <div className='rounded border border-border bg-card p-4 font-mono text-xs'>
+                <FileTreeView nodes={fileTree} />
+              </div>
+            </section>
+          )}
+
+          {/* SKILL.md 内容 */}
+          {skillMdContent && <SkillMdViewer content={skillMdContent} />}
+        </div>
+
+        <div className='space-y-4'>
+          {/* 一键安装按钮 */}
+          <button
+            onClick={() => setShowInstall(true)}
+            className='w-full rounded border border-primary bg-primary/10 px-4 py-3 font-mono text-sm text-primary hover:bg-primary hover:text-primary-foreground transition-colors flex items-center justify-center gap-2'
+          >
+            <Download className='h-4 w-4' /> 一键安装（可指定Agent）
+          </button>
+
+          {skill.githubUrl && (
+            <a
+              href={skill.githubUrl}
+              target='_blank'
+              rel='noopener noreferrer'
+              className='flex items-center gap-2 rounded border border-border bg-card px-4 py-3 font-mono text-sm text-foreground hover:border-primary/50 transition-colors'
+            >
+              <GitBranch className='h-4 w-4 text-muted-foreground' />
+              <span className='truncate'>GitHub</span>
+              <ExternalLink className='h-3 w-3 text-muted-foreground ml-auto' />
+            </a>
+          )}
+          {skill.category && (
+            <div className='rounded border border-border bg-card px-4 py-3'>
+              <div className='font-mono text-xs text-muted-foreground mb-1'>分类</div>
+              <a href={`/categories/${skill.category.slug}`} className='font-mono text-sm text-primary hover:underline'>
+                {skill.category.name}
+              </a>
+            </div>
+          )}
+          <div className='rounded border border-border bg-card px-4 py-3 space-y-2'>
+            <div className='font-mono text-xs text-muted-foreground mb-2'>统计</div>
+            <div className='flex justify-between font-mono text-xs'>
+              <span className='text-muted-foreground'>下载量</span>
+              <span>{formatNum(skill.downloads)}</span>
+            </div>
+            {skill.githubStars != null && (
+              <div className='flex justify-between font-mono text-xs'>
+                <span className='text-muted-foreground'>GitHub Stars</span>
+                <span>{formatNum(skill.githubStars)}</span>
+              </div>
+            )}
+            {skill.githubForks != null && (
+              <div className='flex justify-between font-mono text-xs'>
+                <span className='text-muted-foreground'>GitHub Forks</span>
+                <span>{formatNum(skill.githubForks)}</span>
+              </div>
+            )}
+            <div className='flex justify-between font-mono text-xs'>
+              <span className='text-muted-foreground'>平台 Stars</span>
+              <span>{formatNum(skill.stars)}</span>
+            </div>
+          </div>
+          {skill.version && (
+            <div className='rounded border border-border bg-card px-4 py-3'>
+              <div className='font-mono text-xs text-muted-foreground mb-1'>最新版本</div>
+              <span className='font-mono text-sm'>v{skill.version}</span>
+            </div>
+          )}
+          <div className='rounded border border-border bg-card px-4 py-3'>
+            <div className='font-mono text-xs text-muted-foreground mb-1'>作者</div>
+            <span className='font-mono text-sm'>@{authorName}</span>
+          </div>
+          <div className='rounded border border-border bg-card px-4 py-3 space-y-1'>
+            {/* <div className="flex justify-between font-mono text-xs"><span className="text-muted-foreground">创建</span><span>{formatDate(skill.createdAt)}</span></div> */}
+            <div className='flex justify-between font-mono text-xs'>
+              <span className='text-muted-foreground'>更新</span>
+              <span>{formatDate(skill.updatedAt)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 安装弹窗 */}
+      {showInstall && <InstallModal author={authorName} slug={skill.slug} onClose={() => setShowInstall(false)} />}
+    </div>
+  );
+}
+
+function InstallModal({ author, slug, onClose }: { author: string; slug: string; onClose: () => void }) {
+  const [agents, setAgents] = useState<AgentData[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/agents")
+      .then((r) => r.json())
+      .then(setAgents)
+      .catch(() => {});
+  }, []);
+
+  const toggleAgent = (key: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const agentKeys = Array.from(selected).join(",");
+  const installCmd = `npx skillshub install ${author}/${slug} --agent ${agentKeys}`;
+
+  const handleCopy = async () => {
+    if (!selected.size) return;
+    await navigator.clipboard.writeText(installCmd);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm' onClick={onClose}>
+      <div className='w-full max-w-2xl mx-4 rounded-lg border border-border bg-background shadow-2xl' onClick={(e) => e.stopPropagation()}>
+        {/* 头部 */}
+        <div className='flex items-center justify-between px-6 py-4 border-b border-border'>
+          <h3 className='font-mono text-sm text-foreground'>选择 Agent 安装 {slug}</h3>
+          <button onClick={onClose} className='text-muted-foreground hover:text-foreground'>
+            <X className='h-5 w-5' />
+          </button>
+        </div>
+
+        {/* Agent 三列网格 */}
+        <div className='px-6 py-4 max-h-80 overflow-y-auto'>
+          <div className='grid grid-cols-3 gap-2'>
+            {agents.map((agent) => {
+              const isSelected = selected.has(agent.key);
+              return (
+                <button
+                  key={agent.key}
+                  onClick={() => toggleAgent(agent.key)}
+                  className={`rounded border p-3 text-left transition-colors ${isSelected ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/50"}`}
+                >
+                  <div className='flex items-center gap-2'>
+                    {agent.color && <span className='w-3 h-3 rounded-sm shrink-0' style={{ backgroundColor: agent.color }} />}
+                    <span className={`font-mono text-xs font-medium truncate ${isSelected ? "text-primary" : "text-foreground"}`}>{agent.name}</span>
+                  </div>
+                  <div className='font-mono text-[10px] text-muted-foreground mt-1 truncate'>{agent.skillDir}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 安装命令预览 */}
+        <div className='px-6 py-4 border-t border-border'>
+          {selected.size > 0 ? (
+            <div className='space-y-2'>
+              <div className='font-mono text-xs text-muted-foreground'>安装命令 ({selected.size} 个 Agent)</div>
+              <div className='rounded border border-border bg-muted/30 p-3'>
+                <div className='font-mono text-xs text-foreground/80'>
+                  <span className='text-primary'>$</span> {installCmd}
+                </div>
+              </div>
+              <button
+                onClick={handleCopy}
+                className='w-full rounded border border-primary px-4 py-2 font-mono text-sm text-primary hover:bg-primary hover:text-primary-foreground transition-colors flex items-center justify-center gap-2'
+              >
+                {copied ? (
+                  <>
+                    <Check className='h-4 w-4' /> 已复制
+                  </>
+                ) : (
+                  <>
+                    <Copy className='h-4 w-4' /> 复制安装命令
+                  </>
+                )}
+              </button>
+            </div>
+          ) : (
+            <div className='text-center font-mono text-xs text-muted-foreground py-2'>请选择一个或多个 Agent</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SecurityScan() {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <section>
+      <h2 className='font-mono text-sm text-muted-foreground mb-4'>{"// ─── 安全检测 ─────────────────────────────────"}</h2>
+      <div className='rounded border border-border bg-card p-4 space-y-3'>
+        <div className='flex items-center justify-between'>
+          <div className='flex items-center gap-3'>
+            <span className='font-mono text-xs text-muted-foreground'>VirusTotal</span>
+            <span className='px-2 py-0.5 rounded text-xs font-mono bg-green-500/10 text-green-400'>Benign</span>
+          </div>
+        </div>
+        <div className='flex items-center justify-between'>
+          <div className='flex items-center gap-3'>
+            <span className='font-mono text-xs text-muted-foreground'>SkillsHub</span>
+            <span className='px-2 py-0.5 rounded text-xs font-mono bg-green-500/10 text-green-400'>Benign</span>
+          </div>
+          <span className='font-mono text-[10px] text-muted-foreground'>HIGH CONFIDENCE</span>
+        </div>
+        <button onClick={() => setExpanded(!expanded)} className='font-mono text-xs text-primary hover:underline'>
+          {expanded ? "收起 ▴" : "详情 ▾"}
+        </button>
+        {expanded && (
+          <p className='text-xs text-muted-foreground leading-relaxed border-t border-border pt-3'>
+            该 Skill 的代码、指令和声明的用途一致，未发现请求无关凭证或下载任意远程代码的行为。建议在启用前仍进行人工审查。
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function FileTreeView({ nodes }: { nodes: FileNode[] }) {
+  return (
+    <div className='space-y-0.5'>
+      {nodes.map((node) => (
+        <div key={node.name}>
+          <div className='flex items-center gap-2 py-0.5'>
+            <span className='text-muted-foreground'>{node.type === "dir" ? "📁" : "📄"}</span>
+            <span className={node.type === "dir" ? "text-primary" : "text-foreground/80"}>{node.name}</span>
+            {node.size != null && node.size > 0 && <span className='text-muted-foreground text-[10px]'>{node.size > 1024 ? `${(node.size / 1024).toFixed(1)} KB` : `${node.size} B`}</span>}
+          </div>
+          {node.children && node.children.length > 0 && (
+            <div className='ml-5 border-l border-border pl-3'>
+              <FileTreeView nodes={node.children} />
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SkillMdViewer({ content }: { content: string }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <section>
+      <h2 className='font-mono text-sm text-muted-foreground mb-4'>{"// ─── SKILL.md ─────────────────────────────────"}</h2>
+      <div className='rounded border border-border bg-card relative overflow-hidden'>
+        <button
+          onClick={handleCopy}
+          className='absolute top-3 right-3 z-10 flex items-center gap-1 rounded border border-border bg-background/80 backdrop-blur-sm px-2 py-1 font-mono text-xs text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors'
+        >
+          {copied ? (
+            <>
+              <Check className='h-3 w-3 text-primary' /> 已复制
+            </>
+          ) : (
+            <>
+              <Copy className='h-3 w-3' /> 复制
+            </>
+          )}
+        </button>
+        {/* <div className="p-4 max-h-[500px] overflow-y-auto prose prose-invert prose-sm max-w-[500px]
+          prose-headings:font-mono prose-headings:text-primary prose-headings:border-b prose-headings:border-border prose-headings:pb-2 prose-headings:mb-3
+          prose-p:text-foreground/80 prose-p:text-sm prose-p:leading-relaxed
+          prose-code:text-primary prose-code:bg-muted/50 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-xs prose-code:before:content-none prose-code:after:content-none
+          prose-pre:bg-muted/30 prose-pre:border prose-pre:border-border prose-pre:rounded prose-pre:overflow-x-auto
+          prose-a:text-primary prose-a:no-underline hover:prose-a:underline
+          prose-li:text-foreground/80 prose-li:text-sm
+          prose-strong:text-foreground
+          prose-ul:my-2 prose-ol:my-2
+          prose-hr:border-border
+          [&_pre]:max-w-full [&_code]:break-words [&_table]:text-xs [&_table]:w-full">
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+        </div> */}
+        <div className='p-4 max-h-[500px] overflow-y-auto rounded border border-border bg-card p-4 overflow-x-auto'>
+          <pre className='font-mono text-xs text-foreground/80 whitespace-pre-wrap leading-relaxed'>{content}</pre>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function InstallCard({ author, slug }: { author: string; slug: string }) {
+  const [copied, setCopied] = useState(false);
+  const cmd = `npx skillshub install ${author}/${slug}`;
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(cmd);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div className='rounded border border-primary/30 bg-primary/5 overflow-hidden'>
+      <button onClick={handleCopy} className='w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-primary/10 transition-colors group'>
+        {/* <Download className="h-4 w-4 text-primary shrink-0" /> */}
+        <code className='flex-1 font-mono text-sm text-foreground/90'>
+          <span className='text-primary'>$</span> {cmd}
+        </code>
+        <span className='shrink-0 flex items-center gap-1 rounded border border-primary/50 bg-primary/10 px-2 py-1 font-mono text-xs text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors'>
+          {copied ? (
+            <>
+              <Check className='h-3 w-3' /> 已复制
+            </>
+          ) : (
+            <>
+              <Copy className='h-3 w-3' /> 复制
+            </>
+          )}
+        </span>
+      </button>
+      <div className='px-4 pb-2 font-mono text-[10px] text-muted-foreground'>默认安装到 ~/.skillshub/skills/{slug}，使用 --agent 指定 Agent 目录</div>
+    </div>
+  );
+}

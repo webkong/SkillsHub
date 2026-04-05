@@ -2,7 +2,7 @@ import * as fs from "fs"
 import * as path from "path"
 
 const CONFIG_DIR = path.join(
-  process.env.HOME || process.env.USERPROFILE || require("os").homedir(),
+  process.env.HOME || process.env.USERPROFILE || "",
   ".skillshub"
 )
 const CONFIG_FILE = path.join(CONFIG_DIR, "config.json")

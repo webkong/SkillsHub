@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation"
 import { CategoryTree } from "@/components/category-tree"
 import { cn } from "@/lib/utils"
+import { skillUrl } from "@/lib/skill-url"
 
 interface CategoryData {
   id: string
@@ -94,7 +95,7 @@ export function CategorySlugClient({ categories, skills, total, currentSlug, cur
               return (
                 <a
                   key={skill.id}
-                  href={`/skills/${skill.id}`}
+                  href={skillUrl(skill.author, skill.slug)}
                   className="flex items-center gap-4 px-4 py-3 border-b border-border last:border-b-0 transition-colors hover:bg-muted/50"
                 >
                   <div className="flex-1 min-w-0">
