@@ -47,6 +47,26 @@ export default async function DashboardPage() {
         </div>
       </TerminalWindow>
 
+      {/* ADMIN 管理入口 */}
+      {session.user.role === "ADMIN" && (
+        <section className="mt-8">
+          <h2 className="font-mono text-sm text-muted-foreground mb-4">
+            {"// ─── 管理功能 ─────────────────────────────────"}
+          </h2>
+          <div className="grid grid-cols-2 gap-4">
+            <Link
+              href="/dashboard/scrape"
+              className="rounded border border-primary/30 bg-card p-4 hover:border-primary/60 transition-colors"
+            >
+              <div className="font-mono text-sm text-primary">🕷 爬取管理</div>
+              <div className="font-mono text-xs text-muted-foreground mt-1">
+                从外部站点爬取 Skill 元数据
+              </div>
+            </Link>
+          </div>
+        </section>
+      )}
+
       {/* 概览统计 */}
       <section className="mt-8">
         <h2 className="font-mono text-sm text-muted-foreground mb-4">

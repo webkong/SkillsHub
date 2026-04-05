@@ -147,8 +147,9 @@ model Category {
   parentId  String?
   parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id])
   children  Category[] @relation("CategoryTree")
-  skills    Skill[]
-  createdAt DateTime   @default(now())
+  skills         Skill[]
+  scrapedSkills  ScrapedSkill[]
+  createdAt      DateTime       @default(now())
 
   @@index([parentId])
 }
@@ -265,4 +266,87 @@ model TeamMember {
   createdAt DateTime @default(now())
 
   @@unique([teamId, userId])
+}
+
+
+// ─── 爬取相关枚举 ───────────────────────────────────
+
+enum ScrapeSource {
+  SKILLSMP
+  CLAWHUB
+  TENCENT
+  SKILLHUB_CLUB
+}
+
+enum ScrapeJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+// ─── 爬取任务 ───────────────────────────────────────
+
+model ScrapeJob {
+  id             String          @id @default(cuid())
+  sources        ScrapeSource[]
+  status         ScrapeJobStatus @default(PENDING)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  totalCount     Int             @default(0)
+  processedCount Int             @default(0)
+  insertedCount  Int             @default(0)
+  skippedCount   Int             @default(0)
+  mergedCount    Int             @default(0)
+  errorMessage   String?
+  rawSkillData   RawSkillData[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+// ─── 原始爬取数据 ───────────────────────────────────
+
+model RawSkillData {
+  id          String       @id @default(cuid())
+  jobId       String
+  job         ScrapeJob    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  source      ScrapeSource
+  sourceUrl   String
+  githubUrl   String?
+  rawData     Json
+  status      String       @default("pending")
+  skillId     String?
+  errorReason String?
+  createdAt   DateTime     @default(now())
+
+  @@index([jobId])
+  @@index([source])
+  @@index([status])
+}
+
+// ─── 爬取 Skill 数据 ───────────────────────────────
+
+model ScrapedSkill {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String       @unique
+  description String
+  githubUrl   String?
+  version     String?
+  author      String?
+  categoryId  String?
+  category    Category?    @relation(fields: [categoryId], references: [id])
+  stars       Int          @default(0)
+  downloads   Int          @default(0)
+  ratingAvg   Float        @default(0)
+  source      ScrapeSource
+  isPublished Boolean      @default(true)
+  isComplete  Boolean      @default(false)
+  rawDataId   String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([source])
+  @@index([slug])
+  @@index([name])
 }
