@@ -1,117 +1,91 @@
-import { chromium, type Browser, type Page } from "playwright";
-import type { RawSkillItem, ScrapeAdapter, ScrapeProgress, ScrapeSource } from "../types";
-import { acquire, resetBackoff } from "../rate-limiter";
+import type { RawSkillItem, ScrapeAdapter, ScrapeProgress, ScrapeSource, ScrapeOptions } from "../types";
 
-const BASE_URL = "https://skillhub.tencent.com";
+const API_URL = "https://api.skillhub.tencent.com/api/skills";
+const PAGE_SIZE = 100;
+
+interface TencentSkill {
+  slug: string;
+  name: string;
+  description: string;
+  description_zh: string;
+  category: string;
+  downloads: number;
+  installs: number;
+  stars: number;
+  score: number;
+  version: string;
+  ownerName: string;
+  homepage: string;
+  source: string;
+}
+
+interface TencentResponse {
+  code: number;
+  data: {
+    skills: TencentSkill[];
+    total: number;
+  };
+}
 
 export class TencentAdapter implements ScrapeAdapter {
   source: ScrapeSource = "tencent";
-  private browser: Browser | null = null;
 
   async *scrape(
-    onProgress: (p: ScrapeProgress) => void
+    onProgress: (p: ScrapeProgress) => void,
+    _options?: ScrapeOptions
   ): AsyncGenerator<RawSkillItem[]> {
-    this.browser = await chromium.launch({ headless: true });
-    const context = await this.browser.newContext({
-      userAgent:
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-    });
-
-    let totalProcessed = 0;
     let page = 1;
     let hasMore = true;
+    let totalProcessed = 0;
+    let total = 0;
 
     while (hasMore) {
-      await acquire(this.source);
-      const browserPage = await context.newPage();
-
       try {
-        // 腾讯 SkillHub 使用分页
-        const url = page === 1 ? BASE_URL : `${BASE_URL}?page=${page}`;
-        await browserPage.goto(url, { waitUntil: "networkidle", timeout: 60000 });
-        await browserPage.waitForTimeout(3000);
+        const url = `${API_URL}?page=${page}&pageSize=${PAGE_SIZE}&sortBy=score&order=desc`;
+        const res = await fetch(url, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+            Accept: "application/json",
+          },
+        });
 
-        const items = await this.extractItems(browserPage);
+        if (!res.ok) break;
 
-        if (items.length === 0) {
-          hasMore = false;
-        } else {
-          yield items;
-          totalProcessed += items.length;
-          onProgress({ processed: totalProcessed, total: 0, currentPage: page });
-          page++;
-          await resetBackoff(this.source);
-        }
-      } catch {
-        // 错误时尝试下一页，最多重试
-        if (page > 100) hasMore = false;
+        const data: TencentResponse = await res.json();
+        if (data.code !== 0 || !data.data?.skills?.length) break;
+
+        if (total === 0) total = data.data.total;
+
+        const items: RawSkillItem[] = data.data.skills.map((s) => ({
+          name: s.name,
+          description: s.description,
+          // 把中文描述和分类放在 tags 里传递（复用现有字段）
+          tags: [
+            `zh:${s.description_zh || ""}`,
+            `cat:${s.category || ""}`,
+            `score:${s.score || 0}`,
+          ],
+          author: s.ownerName ? `@${s.ownerName}` : undefined,
+          version: s.version || undefined,
+          stars: s.stars || 0,
+          downloads: s.downloads || 0,
+          category: s.category || undefined,
+          githubUrl: undefined, // 腾讯没有 githubUrl，用 slug 匹配
+          sourceUrl: s.homepage || `https://skillhub.tencent.com`,
+          updatedAt: undefined,
+        }));
+
+        yield items;
+        totalProcessed += items.length;
+        onProgress({ processed: totalProcessed, total });
+
+        hasMore = totalProcessed < total;
         page++;
-      } finally {
-        await browserPage.close();
+      } catch {
+        break;
       }
     }
-
-    await context.close();
   }
 
-  private async extractItems(page: Page): Promise<RawSkillItem[]> {
-    return page.evaluate(() => {
-      const items: Array<{
-        name: string;
-        description?: string;
-        category?: string;
-        downloads?: number;
-        stars?: number;
-        version?: string;
-        githubUrl?: string;
-        sourceUrl: string;
-      }> = [];
-
-      // 提取 skill 卡片
-      const cards = document.querySelectorAll("[class*='skill'], [class*='card']");
-      cards.forEach((card) => {
-        const text = card.textContent || "";
-        const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-        if (lines.length < 2) return;
-
-        const name = lines[0]?.replace(/^[A-Z]/, (m) => m).trim() || "";
-        if (!name || name.length < 2 || name.length > 100) return;
-
-        // 解析下载量（如 "24.6 万"）
-        const dlMatch = text.match(/([\d.]+)\s*万/);
-        const downloads = dlMatch ? Math.round(parseFloat(dlMatch[1]) * 10000) : 0;
-
-        // 解析 stars
-        const starsMatch = text.match(/([\d,.]+)\s*(?:千|$)/);
-        const stars = starsMatch
-          ? Math.round(parseFloat(starsMatch[1].replace(",", "")) * (text.includes("千") ? 1000 : 1))
-          : 0;
-
-        // 解析版本
-        const versionMatch = text.match(/v([\d.]+)/);
-        const version = versionMatch ? versionMatch[1] : undefined;
-
-        // 描述
-        const desc = lines.find((l) => l.length > 15 && !l.match(/^\d/)) || "";
-
-        items.push({
-          name,
-          description: desc,
-          downloads,
-          stars,
-          version,
-          sourceUrl: `${window.location.origin}`,
-        });
-      });
-
-      return items;
-    });
-  }
-
-  async dispose(): Promise<void> {
-    if (this.browser) {
-      await this.browser.close();
-      this.browser = null;
-    }
-  }
+  async dispose(): Promise<void> {}
 }

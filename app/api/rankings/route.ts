@@ -1,88 +1,87 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
-import { redis } from "@/lib/redis"
-import { CACHE_TTL } from "@/lib/constants"
 
-const VALID_DIMENSIONS = ["downloads", "rating", "newest"] as const
+const VALID_DIMENSIONS = ["featured", "hot", "downloads", "newest"] as const
 type Dimension = (typeof VALID_DIMENSIONS)[number]
-
-function getCacheKey(dimension: Dimension, limit: number) {
-  return `rankings:${dimension}:${limit}`
-}
-
-function getOrderBy(dimension: Dimension) {
-  switch (dimension) {
-    case "downloads":
-      return { downloads: "desc" as const }
-    case "rating":
-      return { ratingAvg: "desc" as const }
-    case "newest":
-      return { createdAt: "desc" as const }
-  }
-}
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
-  const dimension = searchParams.get("dimension") || "downloads"
-  const parsedLimit = parseInt(searchParams.get("limit") || "50", 10)
-  const limit = Math.min(50, Math.max(1, Number.isNaN(parsedLimit) ? 50 : parsedLimit))
+  const dimension = (searchParams.get("dimension") || "featured") as string
+  const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10))
+  const pageSize = Math.min(50, Math.max(1, parseInt(searchParams.get("pageSize") || "20", 10)))
 
   if (!VALID_DIMENSIONS.includes(dimension as Dimension)) {
     return NextResponse.json(
-      { error: "无效的 dimension 参数，可选值: downloads, rating, newest" },
+      { error: "无效的 dimension，可选: featured, hot, downloads, newest" },
       { status: 400 }
     )
   }
 
-  const dim = dimension as Dimension
-  const cacheKey = getCacheKey(dim, limit)
-
   try {
-    // 尝试读取缓存
-    const cached = await redis.get(cacheKey).catch(() => null)
-    if (cached) {
-      return NextResponse.json(JSON.parse(cached))
-    }
+    const dim = dimension as Dimension
+    const skip = (page - 1) * pageSize
 
-    const skills = await prisma.skill.findMany({
-      where: { isPublished: true },
-      orderBy: getOrderBy(dim),
-      take: limit,
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        description: true,
-        downloads: true,
-        ratingAvg: true,
-        ratingCount: true,
-        createdAt: true,
-        author: { select: { name: true, email: true } },
-      },
-    })
+    const where: Record<string, unknown> = { isPublished: true }
+    if (dim === "featured") where.isFeatured = true
+    if (dim === "hot") where.isHot = true
+
+    const orderBy =
+      dim === "newest"
+        ? { createdAt: "desc" as const }
+        : { downloads: "desc" as const }
+
+    const [skills, total] = await Promise.all([
+      prisma.scrapedSkill.findMany({
+        where,
+        orderBy,
+        skip,
+        take: pageSize,
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          description: true,
+          descriptionZh: true,
+          author: true,
+          version: true,
+          downloads: true,
+          stars: true,
+          githubStars: true,
+          githubUrl: true,
+          createdAt: true,
+          category: { select: { name: true } },
+        },
+      }),
+      prisma.scrapedSkill.count({ where }),
+    ])
 
     const items = skills.map((s, i) => ({
-      rank: i + 1,
+      rank: skip + i + 1,
       id: s.id,
       name: s.name,
       slug: s.slug,
-      description: s.description,
+      description: s.descriptionZh || s.description,
+      author: s.author?.replace(/^@/, "") || "unknown",
+      version: s.version,
       downloads: s.downloads,
-      ratingAvg: s.ratingAvg,
-      ratingCount: s.ratingCount,
+      stars: s.stars,
+      githubStars: s.githubStars,
+      githubUrl: s.githubUrl,
       createdAt: s.createdAt,
-      author: s.author.name || s.author.email || "unknown",
+      categoryName: s.category?.name || null,
     }))
 
-    const result = { dimension: dim, items }
-
-    // 写入缓存
-    await redis.set(cacheKey, JSON.stringify(result), "EX", CACHE_TTL.RANKINGS).catch(() => {})
-
-    return NextResponse.json(result)
-  } catch {
+    return NextResponse.json({
+      dimension: dim,
+      items,
+      page,
+      pageSize,
+      total,
+      hasMore: skip + pageSize < total,
+    })
+  } catch (err) {
     return NextResponse.json(
-      { error: "榜单服务暂时不可用，请稍后重试" },
+      { error: "榜单服务暂时不可用" },
       { status: 500 }
     )
   }

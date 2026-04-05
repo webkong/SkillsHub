@@ -2,9 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { CategoryTree } from "@/components/category-tree"
-import { SkillCard } from "@/components/skill-card"
 import { cn } from "@/lib/utils"
-import type { AgentType } from "@prisma/client"
 
 interface CategoryData {
   id: string
@@ -20,20 +18,26 @@ interface SkillData {
   name: string
   slug: string
   description: string
+  descriptionZh: string | null
   downloads: number
-  ratingAvg: number
-  ratingCount: number
-  supportedAgents: AgentType[]
-  author: { name: string | null }
-  category: { name: string; slug: string }
+  stars: number
+  githubStars: number | null
+  author: string | null
+  version: string | null
+  category: { name: string; slug: string } | null
   createdAt: Date
 }
 
 const sortOptions = [
   { value: "downloads", label: "下载量" },
-  { value: "ratingAvg", label: "评分" },
   { value: "createdAt", label: "最新" },
 ] as const
+
+function formatNum(n: number): string {
+  if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, "")}万`
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`
+  return String(n)
+}
 
 interface Props {
   categories: CategoryData[]
@@ -49,14 +53,11 @@ export function CategorySlugClient({ categories, skills, total, currentSlug, cur
   const totalPages = Math.ceil(total / 20)
 
   const navigate = (slug: string, sort?: string, page?: number) => {
-    const s = sort || currentSort
-    const p = page || 1
-    router.push(`/categories/${slug}?sort=${s}&page=${p}`)
+    router.push(`/categories/${slug}?sort=${sort || currentSort}&page=${page || 1}`)
   }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8">
-      {/* 侧边分类树 */}
       <div className="rounded border border-border bg-card p-4 h-fit lg:sticky lg:top-20">
         <CategoryTree
           categories={categories}
@@ -65,9 +66,7 @@ export function CategorySlugClient({ categories, skills, total, currentSlug, cur
         />
       </div>
 
-      {/* 右侧内容 */}
       <div>
-        {/* 排序栏 */}
         <div className="flex items-center gap-2 mb-6 font-mono text-xs">
           <span className="text-muted-foreground">排序:</span>
           {sortOptions.map((opt) => (
@@ -87,27 +86,38 @@ export function CategorySlugClient({ categories, skills, total, currentSlug, cur
           <span className="ml-auto text-muted-foreground">共 {total} 个 Skills</span>
         </div>
 
-        {/* Skill 网格 */}
         {skills.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {skills.map((skill) => (
-              <SkillCard
-                key={skill.id}
-                skill={{
-                  id: skill.id,
-                  name: skill.name,
-                  version: "latest",
-                  author: skill.author.name || "anonymous",
-                  description: skill.description,
-                  downloads: skill.downloads,
-                  rating: skill.ratingAvg,
-                  ratingCount: skill.ratingCount,
-                  securityStatus: "passed",
-                  supportedAgents: skill.supportedAgents,
-                  installCommand: `skillshub install @${skill.slug}`,
-                }}
-              />
-            ))}
+          <div className="rounded border border-border bg-card overflow-hidden">
+            {skills.map((skill) => {
+              const desc = skill.descriptionZh || skill.description
+              const author = skill.author?.replace(/^@/, "") || "unknown"
+              return (
+                <a
+                  key={skill.id}
+                  href={`/skills/${skill.id}`}
+                  className="flex items-center gap-4 px-4 py-3 border-b border-border last:border-b-0 transition-colors hover:bg-muted/50"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-sm text-foreground truncate">{skill.name}</span>
+                      {skill.version && (
+                        <span className="text-xs text-muted-foreground font-mono">v{skill.version}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="text-xs text-muted-foreground font-mono">@{author}</span>
+                      <span className="text-xs text-muted-foreground truncate">{desc}</span>
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right font-mono text-xs text-muted-foreground">
+                    <div>⬇ {formatNum(skill.downloads)}</div>
+                    {skill.githubStars != null && skill.githubStars > 0 && (
+                      <div>⭐ {formatNum(skill.githubStars)}</div>
+                    )}
+                  </div>
+                </a>
+              )
+            })}
           </div>
         ) : (
           <div className="text-center py-16 text-muted-foreground font-mono text-sm">
@@ -115,7 +125,6 @@ export function CategorySlugClient({ categories, skills, total, currentSlug, cur
           </div>
         )}
 
-        {/* 分页 */}
         {totalPages > 1 && (
           <div className="flex justify-center gap-2 mt-8 font-mono text-xs">
             {currentPage > 1 && (

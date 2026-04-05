@@ -1,5 +1,5 @@
 import { chromium, type Browser, type Page } from "playwright";
-import type { RawSkillItem, ScrapeAdapter, ScrapeProgress, ScrapeSource } from "../types";
+import type { RawSkillItem, ScrapeAdapter, ScrapeProgress, ScrapeSource, ScrapeOptions } from "../types";
 import { acquire, resetBackoff, backoff } from "../rate-limiter";
 
 const BASE_URL = "https://skillsmp.com";
@@ -9,12 +9,16 @@ const CATEGORIES = [
   "content-media", "research", "lifestyle", "databases", "blockchain",
 ];
 
+// 每个分类最多爬取的页数（避免 57 万条全量）
+const MAX_PAGES_PER_CATEGORY = 50;
+
 export class SkillsMPAdapter implements ScrapeAdapter {
   source: ScrapeSource = "skillsmp";
   private browser: Browser | null = null;
 
   async *scrape(
-    onProgress: (p: ScrapeProgress) => void
+    onProgress: (p: ScrapeProgress) => void,
+    _options?: ScrapeOptions
   ): AsyncGenerator<RawSkillItem[]> {
     this.browser = await chromium.launch({ headless: true });
     const context = await this.browser.newContext({
@@ -27,8 +31,9 @@ export class SkillsMPAdapter implements ScrapeAdapter {
     for (const category of CATEGORIES) {
       let page = 1;
       let hasMore = true;
+      let consecutiveErrors = 0;
 
-      while (hasMore) {
+      while (hasMore && page <= MAX_PAGES_PER_CATEGORY) {
         await acquire(this.source);
         const browserPage = await context.newPage();
 
@@ -46,6 +51,7 @@ export class SkillsMPAdapter implements ScrapeAdapter {
             totalProcessed += items.length;
             onProgress({ processed: totalProcessed, total: 0, currentPage: page });
             page++;
+            consecutiveErrors = 0;
           }
 
           await resetBackoff(this.source);
@@ -53,10 +59,12 @@ export class SkillsMPAdapter implements ScrapeAdapter {
           const status = (err as { status?: number }).status;
           if (status === 429) {
             await backoff(this.source);
-            continue; // 重试当前页
+            continue;
           }
-          // 其他错误跳过当前页
-          hasMore = page < 3; // 限制重试
+          consecutiveErrors++;
+          if (consecutiveErrors >= 3) {
+            hasMore = false;
+          }
           page++;
         } finally {
           await browserPage.close();
@@ -87,38 +95,40 @@ export class SkillsMPAdapter implements ScrapeAdapter {
         const href = card.getAttribute("href") || "";
         const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
 
-        // 解析 skill 名称（通常是 .md 文件名）
+        // skill 名称（.md 文件名）
         const nameMatch = lines[0] || "";
         const name = nameMatch.replace(/\.md$/i, "").trim();
-        if (!name) return;
+        if (!name || name.length < 2) return;
 
-        // 解析 stars
-        const starsMatch = text.match(/([\d.]+)k?\s*/i);
-        const stars = starsMatch
-          ? parseFloat(starsMatch[1]) * (starsMatch[0].includes("k") ? 1000 : 1)
-          : 0;
+        // stars（如 "345.7k"）
+        const starsMatch = text.match(/([\d.]+)\s*k/i);
+        const stars = starsMatch ? Math.round(parseFloat(starsMatch[1]) * 1000) : 0;
 
-        // 解析描述
+        // 描述
         const desc = lines.slice(1).find((l) => l.length > 20) || "";
 
-        // 解析作者
+        // 作者
         const authorMatch = text.match(/from\s+"([^"]+)"/);
         const author = authorMatch ? authorMatch[1] : undefined;
 
-        // 解析日期
+        // 日期
         const dateMatch = text.match(/\d{4}-\d{2}-\d{2}/);
 
-        // GitHub URL 从 href 推断
-        const parts = href.replace("/skills/", "").split("-");
-        const githubUrl = parts.length >= 2
-          ? `https://github.com/${parts[0]}/${parts[1]}`
-          : undefined;
+        // GitHub URL：从 href 路径推断 org/repo
+        // 格式: /skills/org-repo-path-to-skill-md
+        const slugPart = href.replace(/^\/skills\//, "");
+        const segments = slugPart.split("-");
+        let githubUrl: string | undefined;
+        if (segments.length >= 2) {
+          // 尝试提取 org 和 repo（前两段）
+          githubUrl = `https://github.com/${segments[0]}/${segments[1]}`;
+        }
 
         items.push({
           name,
           description: desc,
           author,
-          stars: Math.round(stars),
+          stars,
           category: cat,
           updatedAt: dateMatch ? dateMatch[0] : undefined,
           githubUrl,

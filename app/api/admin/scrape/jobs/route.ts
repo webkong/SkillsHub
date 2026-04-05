@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { enqueue } from "@/lib/scraper/queue";
+import { enqueue, getProgress, isAlive } from "@/lib/scraper/queue";
 import { run, listJobs } from "@/lib/scraper/engine";
 import { PRISMA_SOURCE_MAP } from "@/lib/scraper/types";
 import type { ScrapeSource, ScrapeMode } from "@/lib/scraper/types";
@@ -52,10 +52,31 @@ export async function GET() {
 
   const jobs = await listJobs();
 
-  const result = jobs.map((job: { sources: PrismaScrapeSource[]; [key: string]: unknown }) => ({
-    ...job,
-    sources: job.sources.map((s: PrismaScrapeSource) => PRISMA_SOURCE_MAP[s]),
-  }));
+  const result = await Promise.all(
+    jobs.map(async (job: { id: string; status: string; sources: PrismaScrapeSource[]; [key: string]: unknown }) => {
+      const alive = await isAlive(job.id);
+      const progress = await getProgress(job.id);
+      // 心跳还在但数据库状态不是 RUNNING → 后台还在跑
+      const effectiveStatus =
+        alive && job.status !== "RUNNING" && job.status !== "PENDING"
+          ? "RUNNING"
+          : job.status;
+      return {
+        ...job,
+        status: effectiveStatus,
+        sources: job.sources.map((s: PrismaScrapeSource) => PRISMA_SOURCE_MAP[s]),
+        // 如果 Redis 有实时进度，用 Redis 的
+        ...(progress && progress.status === "running"
+          ? {
+              processedCount: progress.processedCount,
+              totalCount: progress.totalCount,
+              insertedCount: progress.insertedCount,
+              skippedCount: progress.skippedCount,
+            }
+          : {}),
+      };
+    })
+  );
 
   return NextResponse.json(result);
 }

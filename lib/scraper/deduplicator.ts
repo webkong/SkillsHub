@@ -47,8 +47,20 @@ export async function deduplicate(
 
   const newCompleteness = fieldCompleteness(skill);
 
+  // 新数据更完整时 merge
   if (newCompleteness > existingCompleteness) {
     return { action: "merge", reason: `新数据更完整 (${newCompleteness} > ${existingCompleteness})` };
+  }
+
+  // 已有记录缺少分类而新数据有分类时，也 merge（补充分类信息）
+  if (skill.categorySlug && existing.categoryId) {
+    const existingCategory = await prisma.category.findUnique({
+      where: { id: existing.categoryId },
+      select: { slug: true },
+    });
+    if (!existingCategory || existingCategory.slug === "uncategorized") {
+      return { action: "merge", reason: `补充分类信息: ${skill.categorySlug}` };
+    }
   }
 
   return {
@@ -91,23 +103,42 @@ export async function applyDedupeResult(
   }
 
   if (result.action === "merge") {
-    const updated = await prisma.scrapedSkill.update({
+    // 只更新有值的字段，不用空值覆盖已有数据
+    const existing = await prisma.scrapedSkill.findUnique({
       where: { slug: skill.slug },
-      data: {
-        description: skill.description,
-        githubUrl: skill.githubUrl,
-        version: skill.version,
-        author: skill.author,
-        categoryId,
-        stars: skill.stars,
-        downloads: skill.downloads,
-        ratingAvg: skill.ratingAvg,
-        source: prismaSource,
-        isComplete: skill.isComplete,
-        rawDataId,
-      },
     });
-    return updated.id;
+    if (!existing) return null;
+
+    const data: Record<string, unknown> = {};
+    if (skill.description && skill.description.length > (existing.description?.length || 0)) {
+      data.description = skill.description;
+    }
+    if (skill.githubUrl && !existing.githubUrl) data.githubUrl = skill.githubUrl;
+    if (skill.version && !existing.version) data.version = skill.version;
+    if (skill.author && !existing.author) data.author = skill.author;
+    // 分类：只在已有记录是"未分类"时更新
+    if (categoryId) {
+      const existingCat = existing.categoryId
+        ? await prisma.category.findUnique({ where: { id: existing.categoryId }, select: { slug: true } })
+        : null;
+      if (!existingCat || existingCat.slug === "uncategorized") {
+        data.categoryId = categoryId;
+      }
+    }
+    if (skill.stars > existing.stars) data.stars = skill.stars;
+    if (skill.downloads > existing.downloads) data.downloads = skill.downloads;
+    if (skill.ratingAvg > existing.ratingAvg) data.ratingAvg = skill.ratingAvg;
+    if (skill.isComplete && !existing.isComplete) data.isComplete = true;
+    if (rawDataId) data.rawDataId = rawDataId;
+
+    if (Object.keys(data).length > 0) {
+      const updated = await prisma.scrapedSkill.update({
+        where: { slug: skill.slug },
+        data,
+      });
+      return updated.id;
+    }
+    return existing.id;
   }
 
   // skip

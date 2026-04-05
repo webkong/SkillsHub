@@ -5,9 +5,15 @@ import { SCRAPE_SOURCE_MAP } from "./types";
 
 const QUEUE_KEY = "scrape:queue";
 const RUNNING_KEY = "scrape:running";
+const HEARTBEAT_TTL = 30; // 心跳 TTL 秒
+const STOP_KEY_PREFIX = "scrape:stop:";
 
 function jobKey(jobId: string) {
   return `scrape:job:${jobId}`;
+}
+
+function heartbeatKey(jobId: string) {
+  return `scrape:heartbeat:${jobId}`;
 }
 
 function checkpointKey(jobId: string) {
@@ -61,7 +67,7 @@ export async function isRunning(): Promise<boolean> {
 }
 
 /**
- * 更新任务进度
+ * 更新任务进度（写 Redis，不写数据库）
  */
 export async function updateProgress(
   jobId: string,
@@ -74,6 +80,45 @@ export async function updateProgress(
   if (Object.keys(data).length > 0) {
     await redis.hset(jobKey(jobId), data);
   }
+  // 每次更新进度时刷新心跳
+  await redis.set(heartbeatKey(jobId), String(Date.now()), "EX", HEARTBEAT_TTL);
+}
+
+/**
+ * 发送心跳（后台任务定期调用）
+ */
+export async function sendHeartbeat(jobId: string): Promise<void> {
+  await redis.set(heartbeatKey(jobId), String(Date.now()), "EX", HEARTBEAT_TTL);
+}
+
+/**
+ * 检查任务是否有心跳（真正在运行）
+ */
+export async function isAlive(jobId: string): Promise<boolean> {
+  const val = await redis.get(heartbeatKey(jobId));
+  return !!val;
+}
+
+/**
+ * 请求停止任务
+ */
+export async function requestStop(jobId: string): Promise<void> {
+  await redis.set(`${STOP_KEY_PREFIX}${jobId}`, "1", "EX", 3600);
+}
+
+/**
+ * 检查是否被请求停止
+ */
+export async function shouldStop(jobId: string): Promise<boolean> {
+  const val = await redis.get(`${STOP_KEY_PREFIX}${jobId}`);
+  return val === "1";
+}
+
+/**
+ * 清理停止标记
+ */
+export async function clearStop(jobId: string): Promise<void> {
+  await redis.del(`${STOP_KEY_PREFIX}${jobId}`);
 }
 
 /**
@@ -115,6 +160,8 @@ export async function complete(
   await updateProgress(jobId, { ...stats, status: "completed" });
   await redis.del(RUNNING_KEY);
   await redis.del(checkpointKey(jobId));
+  await redis.del(heartbeatKey(jobId));
+  await redis.del(`${STOP_KEY_PREFIX}${jobId}`);
 }
 
 /**
@@ -132,6 +179,8 @@ export async function fail(jobId: string, error: string): Promise<void> {
 
   await updateProgress(jobId, { status: "failed", errorMessage: error });
   await redis.del(RUNNING_KEY);
+  await redis.del(heartbeatKey(jobId));
+  await redis.del(`${STOP_KEY_PREFIX}${jobId}`);
 }
 
 /**

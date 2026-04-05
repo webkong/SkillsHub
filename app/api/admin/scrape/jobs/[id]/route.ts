@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getJobStatus } from "@/lib/scraper/engine";
-import { getProgress } from "@/lib/scraper/queue";
+import { getProgress, isAlive } from "@/lib/scraper/queue";
 import { PRISMA_SOURCE_MAP } from "@/lib/scraper/types";
 
 /**
@@ -21,12 +21,20 @@ export async function GET(
     return NextResponse.json({ error: "任务不存在" }, { status: 404 });
   }
 
-  // 如果任务正在运行，从 Redis 获取实时进度
   const progress = await getProgress(params.id);
+  const alive = await isAlive(params.id);
+
+  // 如果数据库显示非运行但心跳还在，说明后台还在跑
+  const effectiveStatus =
+    alive && (job.status === "FAILED" || job.status === "COMPLETED")
+      ? "RUNNING"
+      : job.status;
 
   return NextResponse.json({
     ...job,
+    status: effectiveStatus,
     sources: job.sources.map((s) => PRISMA_SOURCE_MAP[s]),
     realtime: progress,
+    alive,
   });
 }

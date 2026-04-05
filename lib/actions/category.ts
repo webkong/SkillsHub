@@ -8,30 +8,32 @@ export async function getCategoryTree() {
     include: {
       children: {
         include: {
-          _count: { select: { skills: true } },
+          _count: { select: { scrapedSkills: true } },
         },
       },
-      _count: { select: { skills: true } },
+      _count: { select: { scrapedSkills: true } },
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: { scrapedSkills: { _count: "desc" } },
   });
 
-  return categories.map((cat) => ({
-    id: cat.id,
-    name: cat.name,
-    slug: cat.slug,
-    icon: cat.icon,
-    skillCount:
-      cat._count.skills +
-      cat.children.reduce((sum, child) => sum + child._count.skills, 0),
-    children: cat.children.map((child) => ({
-      id: child.id,
-      name: child.name,
-      slug: child.slug,
-      icon: child.icon,
-      skillCount: child._count.skills,
-    })),
-  }));
+  return categories
+    .map((cat) => ({
+      id: cat.id,
+      name: cat.name,
+      slug: cat.slug,
+      icon: cat.icon,
+      skillCount:
+        cat._count.scrapedSkills +
+        cat.children.reduce((sum, child) => sum + child._count.scrapedSkills, 0),
+      children: cat.children.map((child) => ({
+        id: child.id,
+        name: child.name,
+        slug: child.slug,
+        icon: child.icon,
+        skillCount: child._count.scrapedSkills,
+      })),
+    }))
+    .filter((c) => c.skillCount > 0);
 }
 
 export async function getCategorySkills(
@@ -50,18 +52,19 @@ export async function getCategorySkills(
   const categoryIds = [category.id, ...category.children.map((c) => c.id)];
 
   const [skills, total] = await Promise.all([
-    prisma.skill.findMany({
+    prisma.scrapedSkill.findMany({
       where: { categoryId: { in: categoryIds }, isPublished: true },
       select: {
         id: true,
         name: true,
         slug: true,
         description: true,
+        descriptionZh: true,
         downloads: true,
-        ratingAvg: true,
-        ratingCount: true,
-        supportedAgents: true,
-        author: { select: { name: true } },
+        stars: true,
+        githubStars: true,
+        author: true,
+        version: true,
         category: { select: { name: true, slug: true } },
         createdAt: true,
       },
@@ -69,7 +72,7 @@ export async function getCategorySkills(
       skip: (page - 1) * limit,
       take: limit,
     }),
-    prisma.skill.count({
+    prisma.scrapedSkill.count({
       where: { categoryId: { in: categoryIds }, isPublished: true },
     }),
   ]);

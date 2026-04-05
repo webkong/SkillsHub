@@ -4,6 +4,7 @@ import { SCRAPE_SOURCE_MAP } from "./types";
 import { normalize } from "./normalizer";
 import { mapCategory } from "./category-mapper";
 import { deduplicate, applyDedupeResult } from "./deduplicator";
+import { mergeTencentData } from "./merge";
 import * as queue from "./queue";
 import { SkillsMPAdapter } from "./adapters/skillsmp";
 import { ClawHubAdapter } from "./adapters/clawhub";
@@ -156,6 +157,13 @@ export async function run(jobId: string, sources: ScrapeSource[], mode: ScrapeMo
       skippedCount: stats.skippedCount,
       mergedCount: stats.mergedCount,
     });
+
+    // 腾讯爬取完成后自动触发合并
+    if (sources.includes("tencent")) {
+      console.log("[engine] 腾讯爬取完成，开始合并数据到 ScrapedSkill...");
+      const mergeResult = await mergeTencentData(jobId);
+      console.log(`[engine] 合并完成: matched=${mergeResult.matched}, updated=${mergeResult.updated}, skipped=${mergeResult.skipped}`);
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await queue.fail(jobId, message);

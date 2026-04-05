@@ -285,10 +285,16 @@ enum ScrapeJobStatus {
   FAILED
 }
 
-// ─── 爬取任务 ───────────────────────────────────────
+enum JobType {
+  SCRAPE
+  GITHUB_SYNC
+}
+
+// ─── 任务 ───────────────────────────────────────────
 
 model ScrapeJob {
   id             String          @id @default(cuid())
+  type           JobType         @default(SCRAPE)
   sources        ScrapeSource[]
   status         ScrapeJobStatus @default(PENDING)
   startedAt      DateTime?
@@ -298,6 +304,7 @@ model ScrapeJob {
   insertedCount  Int             @default(0)
   skippedCount   Int             @default(0)
   mergedCount    Int             @default(0)
+  failedCount    Int             @default(0)
   errorMessage   String?
   rawSkillData   RawSkillData[]
   createdAt      DateTime        @default(now())
@@ -327,26 +334,39 @@ model RawSkillData {
 // ─── 爬取 Skill 数据 ───────────────────────────────
 
 model ScrapedSkill {
-  id          String       @id @default(cuid())
-  name        String
-  slug        String       @unique
-  description String
-  githubUrl   String?
-  version     String?
-  author      String?
-  categoryId  String?
-  category    Category?    @relation(fields: [categoryId], references: [id])
-  stars       Int          @default(0)
-  downloads   Int          @default(0)
-  ratingAvg   Float        @default(0)
-  source      ScrapeSource
-  isPublished Boolean      @default(true)
-  isComplete  Boolean      @default(false)
-  rawDataId   String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id              String       @id @default(cuid())
+  name            String
+  slug            String       @unique
+  description     String
+  descriptionZh   String?
+  githubUrl       String?
+  version         String?
+  author          String?
+  categoryId      String?
+  category        Category?    @relation(fields: [categoryId], references: [id])
+  stars           Int          @default(0)
+  downloads       Int          @default(0)
+  ratingAvg       Float        @default(0)
+  source          ScrapeSource
+  sources         ScrapeSource[]
+  isPublished     Boolean      @default(true)
+  isComplete      Boolean      @default(false)
+  isFeatured      Boolean      @default(false)
+  isHot           Boolean      @default(false)
+  showcases       String[]
+  rawDataId       String?
+  githubStars     Int?
+  githubForks     Int?
+  githubTopics    String[]
+  githubDescription String?
+  githubSyncedAt  DateTime?
+  tencentSyncedAt DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   @@index([source])
   @@index([slug])
   @@index([name])
+  @@index([githubUrl])
+  @@index([isFeatured])
 }
