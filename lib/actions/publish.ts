@@ -25,7 +25,7 @@ export async function publishSkill(content: string): Promise<PublishResult> {
   }
 
   const userId = session.user.id;
-  const role = session.user.role;
+  const role = (session.user as unknown as { role: string }).role ?? "USER";
   if (role !== "DEVELOPER" && role !== "ADMIN") {
     return { error: "需要 Developer 或 Admin 角色才能发布 Skill" };
   }

@@ -10,7 +10,7 @@ export default async function PublishPage() {
   const session = await auth()
   if (!session?.user?.id) redirect("/auth/login")
 
-  const role = session.user.role
+  const role = (session.user as unknown as { role: string }).role ?? "USER"
   if (role !== "DEVELOPER" && role !== "ADMIN") {
     return (
       <div className="max-w-4xl mx-auto px-4 py-8">

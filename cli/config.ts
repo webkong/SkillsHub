@@ -35,7 +35,7 @@ export function loadConfig(): CliConfig {
       const raw = fs.readFileSync(CONFIG_FILE, "utf-8")
       return JSON.parse(raw)
     } catch {
-      console.error("配置文件损坏，已重置为默认配置")
+      console.error("Config file corrupted, reset to defaults")
     }
   }
 

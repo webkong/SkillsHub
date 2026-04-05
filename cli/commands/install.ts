@@ -1,9 +1,81 @@
 import * as fs from "fs"
 import * as path from "path"
+import { execSync } from "child_process"
 import { loadConfig, saveConfig } from "../config"
 import { getAgentDir, listAgentKeys, AGENT_MAP } from "../agents"
 
 const API_BASE = "https://api.github.com"
+
+// ── Tarball download (primary) ──────────────────────────────────────
+
+async function downloadViaTarball(
+  owner: string,
+  repo: string,
+  targetDir: string
+): Promise<number> {
+  const branches = ["main", "master"]
+  let tarBuffer: Buffer | null = null
+
+  for (const branch of branches) {
+    const url = `https://github.com/${owner}/${repo}/archive/refs/heads/${branch}.tar.gz`
+    const res = await fetch(url, {
+      headers: { "User-Agent": "skillshub-cli" },
+      redirect: "follow",
+    })
+    if (res.ok) {
+      tarBuffer = Buffer.from(await res.arrayBuffer())
+      break
+    }
+  }
+
+  if (!tarBuffer) {
+    throw new Error("Tarball download failed for all branches")
+  }
+
+  const tmpDir = path.join(targetDir, "__tmp_tar__")
+  const tmpFile = path.join(tmpDir, "archive.tar.gz")
+  fs.mkdirSync(tmpDir, { recursive: true })
+  fs.writeFileSync(tmpFile, tarBuffer)
+
+  try {
+    execSync(`tar -xzf "${tmpFile}" -C "${tmpDir}"`, { stdio: "ignore" })
+  } catch {
+    throw new Error("tar extraction failed")
+  }
+
+  // Find the extracted root directory (e.g. repo-main/)
+  const extracted = fs.readdirSync(tmpDir).filter(
+    (f) => f !== "archive.tar.gz" && fs.statSync(path.join(tmpDir, f)).isDirectory()
+  )
+  if (extracted.length === 0) {
+    throw new Error("No directory found in archive")
+  }
+
+  const srcDir = path.join(tmpDir, extracted[0])
+  const count = copyDir(srcDir, targetDir)
+
+  fs.rmSync(tmpDir, { recursive: true, force: true })
+  return count
+}
+
+function copyDir(src: string, dest: string): number {
+  let count = 0
+  const entries = fs.readdirSync(src, { withFileTypes: true })
+  for (const entry of entries) {
+    const srcPath = path.join(src, entry.name)
+    const destPath = path.join(dest, entry.name)
+    if (entry.isDirectory()) {
+      fs.mkdirSync(destPath, { recursive: true })
+      count += copyDir(srcPath, destPath)
+    } else {
+      fs.copyFileSync(srcPath, destPath)
+      count++
+    }
+  }
+  return count
+}
+
+// ── Contents API download (fallback) ────────────────────────────────
 
 interface GithubContent {
   name: string
@@ -23,13 +95,13 @@ async function fetchGithubContents(owner: string, repo: string, dirPath = ""): P
   return res.json() as Promise<GithubContent[]>
 }
 
-async function downloadFile(url: string): Promise<string> {
+async function downloadFileContent(url: string): Promise<string> {
   const res = await fetch(url)
-  if (!res.ok) throw new Error(`下载失败: ${url}`)
+  if (!res.ok) throw new Error(`Download failed: ${url}`)
   return res.text()
 }
 
-async function downloadSkillFiles(
+async function downloadViaContentsAPI(
   owner: string,
   repo: string,
   targetDir: string,
@@ -43,9 +115,9 @@ async function downloadSkillFiles(
 
     if (item.type === "dir") {
       fs.mkdirSync(localPath, { recursive: true })
-      count += await downloadSkillFiles(owner, repo, localPath, item.path)
+      count += await downloadViaContentsAPI(owner, repo, localPath, item.path)
     } else if (item.type === "file" && item.download_url) {
-      const content = await downloadFile(item.download_url)
+      const content = await downloadFileContent(item.download_url)
       fs.writeFileSync(localPath, content)
       count++
     }
@@ -54,32 +126,46 @@ async function downloadSkillFiles(
   return count
 }
 
+// ── Combined download: tarball first, fallback to Contents API ──────
+
+async function downloadSkillFiles(
+  owner: string,
+  repo: string,
+  targetDir: string
+): Promise<number> {
+  try {
+    return await downloadViaTarball(owner, repo, targetDir)
+  } catch {
+    console.log(`> Tarball unavailable, falling back to Contents API...`)
+    return await downloadViaContentsAPI(owner, repo, targetDir)
+  }
+}
+
+// ── Install command ─────────────────────────────────────────────────
+
 export async function install(args: string[]) {
   const name = args[0]
   if (!name) {
-    console.error(`用法: skillshub add <author/skill-name> [--agent <agent>]
+    console.error(`Usage: skillshub add <author/skill-name> [--agent <agent>]
 
-支持的 agent: ${listAgentKeys().join(", ")}
+Supported agents: ${listAgentKeys().join(", ")}
 
-示例:
+Examples:
   skillshub add pskoett/self-improving-agent --agent claude
   skillshub add steipete/github --agent kiro`)
     process.exit(1)
   }
 
-  // 解析 author/slug
   const parts = name.split("/")
   if (parts.length !== 2) {
-    console.error("Error: 格式应为 <author>/<skill-name>，如 pskoett/self-improving-agent")
+    console.error("Error: Format should be <author>/<skill-name>, e.g. pskoett/self-improving-agent")
     process.exit(1)
   }
   const [owner, slug] = parts
 
-  // 解析 --agent 参数
   const agentIdx = args.indexOf("--agent")
   const agentKey = agentIdx !== -1 ? args[agentIdx + 1] : null
 
-  // 默认安装目录
   const defaultDir = path.join(
     process.env.HOME || process.env.USERPROFILE || "",
     ".skillshub",
@@ -87,19 +173,18 @@ export async function install(args: string[]) {
   )
 
   if (!agentKey) {
-    // 无 agent 参数，安装到默认目录
     const skillDir = path.join(defaultDir, slug)
-    console.log(`> 安装 ${owner}/${slug} 到 ${skillDir}`)
+    console.log(`> Installing ${owner}/${slug} to ${skillDir}`)
 
     if (fs.existsSync(skillDir)) {
-      console.log(`> ${slug} 已存在，将更新...`)
+      console.log(`> ${slug} already exists, updating...`)
       fs.rmSync(skillDir, { recursive: true })
     }
     fs.mkdirSync(skillDir, { recursive: true })
 
-    console.log(`> 从 GitHub 下载 ${owner}/${slug} ...`)
+    console.log(`> Downloading ${owner}/${slug} from GitHub...`)
     const fileCount = await downloadSkillFiles(owner, slug, skillDir)
-    console.log(`> 下载完成，共 ${fileCount} 个文件`)
+    console.log(`> Download complete, ${fileCount} files`)
 
     const config = loadConfig()
     config.skills[`${owner}/${slug}`] = {
@@ -108,17 +193,16 @@ export async function install(args: string[]) {
       installedAt: new Date().toISOString(),
     }
     saveConfig(config)
-    console.log(`✓ 安装成功 ${owner}/${slug} → ${skillDir}`)
+    console.log(`✓ Installed ${owner}/${slug} → ${skillDir}`)
     return
   }
 
-  // 支持逗号分隔的多 agent
   const agentKeys = agentKey.split(",").map((k) => k.trim()).filter(Boolean)
   const invalidKeys = agentKeys.filter((k) => !getAgentDir(k))
   if (invalidKeys.length > 0) {
-    console.error(`Error: 不支持的 agent: ${invalidKeys.join(", ")}
+    console.error(`Error: Unsupported agent: ${invalidKeys.join(", ")}
 
-支持的 agent: ${listAgentKeys().join(", ")}`)
+Supported agents: ${listAgentKeys().join(", ")}`)
     process.exit(1)
   }
 
@@ -127,19 +211,19 @@ export async function install(args: string[]) {
     const agentInfo = AGENT_MAP.get(key)!
     const skillDir = path.join(agentDir, slug)
 
-    console.log(`\n> 安装 ${owner}/${slug} 到 ${agentInfo.name} (${agentDir})`)
+    console.log(`\n> Installing ${owner}/${slug} to ${agentInfo.name} (${agentDir})`)
 
     if (fs.existsSync(skillDir)) {
-      console.log(`> ${slug} 已存在，将更新...`)
+      console.log(`> ${slug} already exists, updating...`)
       fs.rmSync(skillDir, { recursive: true })
     }
 
     fs.mkdirSync(skillDir, { recursive: true })
 
-    console.log(`> 从 GitHub 下载 ${owner}/${slug} ...`)
+    console.log(`> Downloading ${owner}/${slug} from GitHub...`)
     try {
       const fileCount = await downloadSkillFiles(owner, slug, skillDir)
-      console.log(`> 下载完成，共 ${fileCount} 个文件`)
+      console.log(`> Download complete, ${fileCount} files`)
     } catch (err) {
       fs.rmSync(skillDir, { recursive: true })
       throw err
@@ -148,13 +232,12 @@ export async function install(args: string[]) {
     const skillMd = path.join(skillDir, "SKILL.md")
     if (!fs.existsSync(skillMd)) {
       const found = findSkillMd(skillDir)
-      if (!found) console.warn("⚠ 未找到 SKILL.md 文件")
+      if (!found) console.warn("⚠ SKILL.md not found")
     }
 
-    console.log(`✓ 安装成功 ${owner}/${slug} → ${skillDir}`)
+    console.log(`✓ Installed ${owner}/${slug} → ${skillDir}`)
   }
 
-  // 更新本地配置
   const config = loadConfig()
   config.skills[`${owner}/${slug}`] = {
     name: slug,
@@ -163,7 +246,7 @@ export async function install(args: string[]) {
   }
   saveConfig(config)
 
-  console.log(`\n✓ 全部安装完成`)
+  console.log(`\n✓ All installations complete`)
 }
 
 function findSkillMd(dir: string): string | null {

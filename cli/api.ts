@@ -34,7 +34,7 @@ async function fetchWithRetry(url: string, retries = MAX_RETRIES): Promise<Respo
       await new Promise((r) => setTimeout(r, RETRY_DELAY * (i + 1)))
     }
   }
-  throw new Error("网络连接失败")
+  throw new Error("Network connection failed")
 }
 
 export async function fetchSkillInfo(

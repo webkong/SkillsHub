@@ -20,21 +20,21 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
 async function main() {
   if (!command || command === "--help") {
     console.log(`
-skillshub CLI - AI Agent Skills 市场命令行工具
+skillshub CLI - AI Agent Skills Marketplace
 
-用法:
-  skillshub add <author/skill> --agent <agent>       安装 skill 到指定 agent
-  skillshub add <author/skill> --agent <agent>   安装 skill (add 的别名)
-  skillshub uninstall <author/skill>                 卸载 skill
-  skillshub update <author/skill> --agent <agent>    更新 skill
-  skillshub list                                     列出已安装的 skill
-  skillshub add-stack <stack-slug>               安装 skill stack
+Usage:
+  skillshub add <author/skill> --agent <agent>       Install skill to specified agent
+  skillshub install <author/skill> --agent <agent>   Install skill (alias for add)
+  skillshub uninstall <author/skill>                 Uninstall skill
+  skillshub update <author/skill> --agent <agent>    Update skill
+  skillshub list                                     List installed skills
+  skillshub install-stack <stack-slug>               Install skill stack
 
-支持的 agent:
+Supported agents:
   claude, codex, gemini, opencode, openclaw, copilot,
   cursor, windsurf, cline, roo, kiro, junie, augment, warp, goose
 
-示例:
+Examples:
   skillshub add pskoett/self-improving-agent --agent claude
   skillshub add steipete/github --agent kiro
 `)
@@ -43,15 +43,15 @@ skillshub CLI - AI Agent Skills 市场命令行工具
 
   const handler = commands[command]
   if (!handler) {
-    console.error(`Error: 未知命令 "${command}"`)
+    console.error(`Error: Unknown command "${command}"`)
     process.exit(1)
   }
 
   try {
     await handler(args)
   } catch (err) {
-    console.error(`Error: ${err instanceof Error ? err.message : "未知错误"}`)
-    console.error("使用 --retry 重试")
+    console.error(`Error: ${err instanceof Error ? err.message : "Unknown error"}`)
+    console.error("Use --retry to retry")
     process.exit(1)
   }
 }

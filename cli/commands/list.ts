@@ -5,11 +5,11 @@ export async function list(_args: string[]) {
   const skills = Object.values(config.skills)
 
   if (skills.length === 0) {
-    console.log("暂无已安装的 Skill")
+    console.log("No skills installed")
     return
   }
 
-  console.log(`已安装 ${skills.length} 个 Skill:\n`)
+  console.log(`${skills.length} skill(s) installed:\n`)
   for (const skill of skills) {
     console.log(`  ${skill.name}@${skill.version}  (${skill.installedAt})`)
   }

@@ -4,24 +4,24 @@ import { fetchSkillInfo } from "../api"
 export async function update(args: string[]) {
   const name = args[0]
   if (!name) {
-    console.error("用法: skillshub update <skill-name>")
+    console.error("Usage: skillshub update <skill-name>")
     process.exit(1)
   }
 
   const config = loadConfig()
 
   if (!config.skills[name]) {
-    console.error(`Error: ${name} 未安装，请先执行 install`)
+    console.error(`Error: ${name} is not installed, please install first`)
     process.exit(1)
   }
 
   const currentVersion = config.skills[name].version
-  console.log(`> 检查 ${name} 更新 (当前 ${currentVersion}) ...`)
+  console.log(`> Checking updates for ${name} (current: ${currentVersion})...`)
 
   const info = await fetchSkillInfo(name)
 
   if (info.version === currentVersion) {
-    console.log(`✓ ${name} 已是最新版本 ${currentVersion}`)
+    console.log(`✓ ${name} is already up to date (${currentVersion})`)
     return
   }
 
@@ -32,5 +32,5 @@ export async function update(args: string[]) {
   }
 
   saveConfig(config)
-  console.log(`✓ 已更新 ${name}: ${currentVersion} → ${info.version}`)
+  console.log(`✓ Updated ${name}: ${currentVersion} → ${info.version}`)
 }

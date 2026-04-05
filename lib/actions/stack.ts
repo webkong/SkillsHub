@@ -23,7 +23,7 @@ export async function createStack(input: CreateStackInput): Promise<CreateStackR
     return { error: "请先登录" }
   }
 
-  const role = session.user.role
+  const role = (session.user as unknown as { role: string }).role ?? "USER"
   if (role !== "DEVELOPER" && role !== "ADMIN") {
     return { error: "需要 Developer 角色才能创建 Stack" }
   }

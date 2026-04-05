@@ -34,6 +34,7 @@ export default async function DashboardPage() {
   ])
 
   const displayName = session.user.name || session.user.email || "用户"
+  const userRole = (session.user as unknown as { role: string }).role ?? "USER"
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
@@ -42,13 +43,13 @@ export default async function DashboardPage() {
           <p className="text-primary">$ whoami</p>
           <p className="text-foreground/80">{displayName}</p>
           <p className="text-muted-foreground text-xs">
-            角色: {session.user.role === "DEVELOPER" ? "开发者" : session.user.role === "ADMIN" ? "管理员" : "用户"}
+            角色: {userRole === "DEVELOPER" ? "开发者" : userRole === "ADMIN" ? "管理员" : "用户"}
           </p>
         </div>
       </TerminalWindow>
 
       {/* ADMIN 管理入口 */}
-      {session.user.role === "ADMIN" && (
+      {userRole === "ADMIN" && (
         <section className="mt-8">
           <h2 className="font-mono text-sm text-muted-foreground mb-4">
             {"// ─── 管理功能 ─────────────────────────────────"}

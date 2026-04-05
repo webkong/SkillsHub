@@ -26,7 +26,7 @@ export async function submitNewVersion(
     return { error: "请先登录" };
   }
 
-  const role = session.user.role;
+  const role = (session.user as unknown as { role: string }).role ?? "USER";
   if (role !== "DEVELOPER" && role !== "ADMIN") {
     return { error: "需要 Developer 或 Admin 角色" };
   }
@@ -124,7 +124,7 @@ export async function rollbackVersion(
     return { error: "请先登录" };
   }
 
-  const role = session.user.role;
+  const role = (session.user as unknown as { role: string }).role ?? "USER";
   if (role !== "DEVELOPER" && role !== "ADMIN") {
     return { error: "需要 Developer 或 Admin 角色" };
   }
