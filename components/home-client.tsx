@@ -5,6 +5,7 @@ import { InstallGuide } from "@/components/install-guide"
 import { SearchBar } from "@/components/search-bar"
 import { skillUrl } from "@/lib/skill-url"
 import { useI18n } from "@/lib/i18n/context"
+import { getCategoryName } from "@/lib/i18n/category-name"
 import type { Messages } from "@/lib/i18n/types"
 
 const categoryIcons: Record<string, string> = {
@@ -24,7 +25,7 @@ interface ScrapedSkillData {
   descriptionZh: string | null; author: string | null; version: string | null
   downloads: number; stars: number; ratingAvg: number
   githubStars: number | null; githubUrl: string | null
-  category: { name: string } | null
+  category: { name: string; slug: string } | null
 }
 
 interface StackData {
@@ -46,7 +47,7 @@ function formatNum(n: number): string {
 }
 
 function SkillCard({ skill }: { skill: ScrapedSkillData }) {
-  const { locale } = useI18n()
+  const { locale, t } = useI18n()
   const desc = locale === "zh" ? (skill.descriptionZh || skill.description) : skill.description
   const author = skill.author?.replace(/^@/, "") || "unknown"
   return (
@@ -62,7 +63,7 @@ function SkillCard({ skill }: { skill: ScrapedSkillData }) {
         <p className="text-sm text-foreground/80 line-clamp-2">{desc}</p>
         {skill.category && (
           <span className="inline-block w-fit px-2 py-0.5 rounded text-xs font-mono bg-primary/10 text-primary">
-            {skill.category.name}
+            {getCategoryName(t, skill.category.slug, skill.category.name)}
           </span>
         )}
         <div className="flex items-center gap-4 text-xs text-muted-foreground font-mono mt-1">
@@ -126,7 +127,7 @@ export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: Ho
                 <a key={cat.id} href={`/categories/${cat.slug}`}
                   className="group flex flex-col items-center gap-2 p-4 rounded border border-border bg-card hover:border-primary/50 hover:shadow-[0_0_15px_rgba(34,197,94,0.1)] transition-all">
                   <span className="text-2xl">{cat.icon || categoryIcons[cat.slug] || "📦"}</span>
-                  <span className="text-sm font-medium text-foreground">{cat.name}</span>
+                  <span className="text-sm font-medium text-foreground">{getCategoryName(t, cat.slug, cat.name)}</span>
                   <span className="text-xs text-muted-foreground font-mono">{formatNum(cat._count.skills)}</span>
                 </a>
               ))}

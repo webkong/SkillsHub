@@ -2,6 +2,8 @@
 
 import { useState } from "react"
 import { cn } from "@/lib/utils"
+import { useI18n } from "@/lib/i18n/context"
+import { getCategoryName } from "@/lib/i18n/category-name"
 
 interface CategoryNode {
   id: string
@@ -20,6 +22,7 @@ interface CategoryTreeProps {
 }
 
 export function CategoryTree({ categories, selectedSlug, onSelect, style = "directory" }: CategoryTreeProps) {
+  const { t } = useI18n()
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     // 默认展开包含选中项的父分类
     const set = new Set<string>()
@@ -55,7 +58,7 @@ export function CategoryTree({ categories, selectedSlug, onSelect, style = "dire
                 : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
             )}
           >
-            {cat.icon || "📁"} {cat.name} ({cat.skillCount})
+            {cat.icon || "📁"} {getCategoryName(t, cat.slug, cat.name)} ({cat.skillCount})
           </button>
         ))}
       </div>

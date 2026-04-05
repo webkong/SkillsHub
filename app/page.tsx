@@ -32,7 +32,7 @@ export default async function Home() {
           descriptionZh: true, author: true, version: true,
           downloads: true, stars: true, ratingAvg: true,
           githubStars: true, githubUrl: true,
-          category: { select: { name: true } },
+          category: { select: { name: true, slug: true } },
         },
       }),
       prisma.scrapedSkill.findMany({
@@ -44,7 +44,7 @@ export default async function Home() {
           descriptionZh: true, author: true, version: true,
           downloads: true, stars: true, ratingAvg: true,
           githubStars: true, githubUrl: true,
-          category: { select: { name: true } },
+          category: { select: { name: true, slug: true } },
         },
       }),
     ])

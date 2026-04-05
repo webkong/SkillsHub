@@ -2,6 +2,7 @@ import { searchSkills } from "@/lib/search"
 import { prisma } from "@/lib/db"
 import { SkillCard } from "@/components/skill-card"
 import Link from "next/link"
+import { en } from "@/lib/i18n/en"
 
 const PAGE_SIZE = 20
 
@@ -144,7 +145,7 @@ async function NoResults({ query }: { query: string }) {
                 className="px-4 py-2 rounded border border-border bg-card hover:border-primary/50 transition-colors font-mono text-sm text-foreground"
               >
                 {cat.icon && <span className="mr-1">{cat.icon}</span>}
-                {cat.name}
+                {en.categoryNames[cat.slug] || cat.name}
               </Link>
             ))}
           </div>

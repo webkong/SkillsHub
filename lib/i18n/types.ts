@@ -293,4 +293,6 @@ export interface Messages {
   rankingList: {
     empty: string
   }
+  // 分类名称 (slug → 翻译)
+  categoryNames: Record<string, string>
 }

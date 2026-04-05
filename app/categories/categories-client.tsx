@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation"
 import { CategoryTree } from "@/components/category-tree"
+import { useI18n } from "@/lib/i18n/context"
+import { getCategoryName } from "@/lib/i18n/category-name"
 
 interface CategoryData {
   id: string
@@ -20,6 +22,7 @@ interface CategoryData {
 
 export function CategoriesClient({ categories }: { categories: CategoryData[] }) {
   const router = useRouter()
+  const { t } = useI18n()
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-8">
@@ -40,7 +43,7 @@ export function CategoriesClient({ categories }: { categories: CategoryData[] })
             className="group flex flex-col items-center gap-2 p-5 rounded border border-border bg-card hover:border-primary/50 hover:shadow-[0_0_15px_rgba(34,197,94,0.1)] transition-all"
           >
             <span className="text-3xl">{cat.icon || "📁"}</span>
-            <span className="text-sm font-medium text-foreground">{cat.name}</span>
+            <span className="text-sm font-medium text-foreground">{getCategoryName(t, cat.slug, cat.name)}</span>
             <span className="text-xs text-muted-foreground font-mono">{cat.skillCount} skills</span>
           </a>
         ))}

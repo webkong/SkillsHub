@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { TerminalWindow } from "@/components/terminal/terminal-window";
 import { ExternalLink, GitBranch, Download, Star, Copy, Check, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
+import { getCategoryName } from "@/lib/i18n/category-name";
 
 interface AgentData {
   id: string;
@@ -171,7 +172,7 @@ export function SkillDetailClient({ skill, skillMdContent, fileTree }: DetailPro
             <div className='rounded border border-border bg-card px-4 py-3'>
               <div className='font-mono text-xs text-muted-foreground mb-1'>{t.skillDetail.category}</div>
               <a href={`/categories/${skill.category.slug}`} className='font-mono text-sm text-primary hover:underline'>
-                {skill.category.name}
+                {getCategoryName(t, skill.category.slug, skill.category.name)}
               </a>
             </div>
           )}
