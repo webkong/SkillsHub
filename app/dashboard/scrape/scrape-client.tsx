@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { TerminalWindow } from "@/components/terminal/terminal-window";
 import { Loader2, Play, RefreshCw, GitBranch, Square } from "lucide-react";
+import { useI18n } from "@/lib/i18n/context";
 
 type ScrapeSource = "skillsmp" | "clawhub" | "tencent" | "skillhub_club";
 type JobType = "SCRAPE" | "GITHUB_SYNC";
@@ -27,20 +28,20 @@ interface Job {
 const SOURCE_LABELS: Record<ScrapeSource, string> = {
   skillsmp: "SkillsMP",
   clawhub: "ClawHub",
-  tencent: "腾讯 SkillHub",
+  tencent: "Tencent SkillHub",
   skillhub_club: "SkillHub.club",
 };
 
 const STATUS_LABELS: Record<string, string> = {
-  PENDING: "⏳ 等待中",
-  RUNNING: "🔄 运行中",
-  COMPLETED: "✅ 已完成",
-  FAILED: "❌ 失败",
+  PENDING: "⏳",
+  RUNNING: "🔄",
+  COMPLETED: "✅",
+  FAILED: "❌",
 };
 
 const TYPE_LABELS: Record<JobType, string> = {
-  SCRAPE: "🕷 爬取",
-  GITHUB_SYNC: "🔗 GitHub 同步",
+  SCRAPE: "🕷",
+  GITHUB_SYNC: "🔗",
 };
 
 export function ScrapeClient() {
@@ -51,6 +52,7 @@ export function ScrapeClient() {
   const [submitting, setSubmitting] = useState(false);
   const [syncLimit, setSyncLimit] = useState(500);
   const [syncing, setSyncing] = useState(false);
+  const { t } = useI18n();
 
   // GitHub 同步进度
   const [ghProgress, setGhProgress] = useState<{
@@ -147,14 +149,14 @@ export function ScrapeClient() {
       <TerminalWindow title="scrape-manager">
         <div className="space-y-1">
           <p className="text-primary">$ scrape --manage</p>
-          <p className="text-foreground/80">Skill 爬取管理</p>
+          <p className="text-foreground/80">{t.scrape.title}</p>
         </div>
       </TerminalWindow>
 
       {/* 数据源爬取 */}
       <section className="mt-8">
         <h2 className="font-mono text-sm text-muted-foreground mb-4">
-          {"// ─── 数据源爬取 ───────────────────────────────"}
+          {"// ─── " + t.scrape.dataSourceScrape + " ───────────────────────────────"}
         </h2>
         <div className="grid grid-cols-2 gap-3">
           {(Object.entries(SOURCE_LABELS) as [ScrapeSource, string][]).map(
@@ -185,7 +187,7 @@ export function ScrapeClient() {
                 : "border-border text-muted-foreground hover:border-primary/50"
             }`}
           >
-            全量爬取
+            {t.scrape.fullScrape}
           </button>
           <button
             onClick={() => setMode("incremental")}
@@ -195,7 +197,7 @@ export function ScrapeClient() {
                 : "border-border text-muted-foreground hover:border-primary/50"
             }`}
           >
-            增量同步
+            {t.scrape.incrementalSync}
           </button>
         </div>
         <button
@@ -204,32 +206,32 @@ export function ScrapeClient() {
           className="mt-4 flex items-center gap-2 rounded border border-primary px-4 py-2 font-mono text-sm text-primary transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-          {submitting ? "提交中..." : mode === "incremental" ? "增量同步" : "全量爬取"}
+          {submitting ? t.scrape.submitting : mode === "incremental" ? t.scrape.incrementalSync : t.scrape.fullScrape}
         </button>
       </section>
 
       {/* GitHub 信息同步 */}
       <section className="mt-8">
         <h2 className="font-mono text-sm text-muted-foreground mb-4">
-          {"// ─── GitHub 信息同步 ──────────────────────────"}
+          {"// ─── " + t.scrape.githubSync + " ──────────────────────────"}
         </h2>
         {ghProgress && (
           <div className="rounded border border-border bg-card p-4 mb-4 font-mono text-xs">
             <div className="flex gap-6 mb-3">
               <div>
-                <span className="text-muted-foreground">已同步</span>
+                <span className="text-muted-foreground">{t.scrape.synced}</span>
                 <div className="text-green-500 mt-1">{ghProgress.synced}</div>
               </div>
               <div>
-                <span className="text-muted-foreground">总数</span>
+                <span className="text-muted-foreground">{t.scrape.totalCount}</span>
                 <div className="text-foreground mt-1">{ghProgress.total}</div>
               </div>
               <div>
-                <span className="text-muted-foreground">剩余</span>
+                <span className="text-muted-foreground">{t.scrape.remaining}</span>
                 <div className="text-yellow-500 mt-1">{ghProgress.remaining}</div>
               </div>
               <div>
-                <span className="text-muted-foreground">进度</span>
+                <span className="text-muted-foreground">{t.scrape.progress}</span>
                 <div className="text-primary mt-1">{ghPct}%</div>
               </div>
             </div>
@@ -243,7 +245,7 @@ export function ScrapeClient() {
         )}
         <div className="flex items-center gap-3">
           <label className="font-mono text-xs text-muted-foreground">
-            同步数量:
+            {t.scrape.syncCount}
             <input
               type="number"
               value={syncLimit}
@@ -257,7 +259,7 @@ export function ScrapeClient() {
             className="flex items-center gap-2 rounded border border-primary px-4 py-2 font-mono text-sm text-primary transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
           >
             {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <GitBranch className="h-4 w-4" />}
-            {syncing ? "同步中..." : "同步 GitHub 信息"}
+            {syncing ? t.scrape.syncing : t.scrape.syncGithub}
           </button>
         </div>
       </section>
@@ -266,7 +268,7 @@ export function ScrapeClient() {
       <section className="mt-8">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-mono text-sm text-muted-foreground">
-            {"// ─── 任务列表 ─────────────────────────────────"}
+            {"// ─── " + t.scrape.taskList + " ─────────────────────────────────"}
           </h2>
           <button
             onClick={() => { fetchJobs(); fetchGhProgress(); }}
@@ -274,13 +276,13 @@ export function ScrapeClient() {
             className="font-mono text-xs text-primary hover:underline flex items-center gap-1"
           >
             <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
-            刷新
+            {t.common.refresh}
           </button>
         </div>
 
         {jobs.length === 0 ? (
           <div className="rounded border border-border bg-card p-6 text-center">
-            <p className="font-mono text-sm text-muted-foreground">暂无任务</p>
+            <p className="font-mono text-sm text-muted-foreground">{t.scrape.noTasks}</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -297,8 +299,15 @@ export function ScrapeClient() {
 function JobCard({ job }: { job: Job }) {
   const [expanded, setExpanded] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const { t } = useI18n();
   const isRunning = job.status === "RUNNING" || job.status === "PENDING";
-  const typeLabel = TYPE_LABELS[job.type] || job.type;
+  const typeLabel = (TYPE_LABELS[job.type] || "") + " " + (job.type === "SCRAPE" ? t.scrape.scrapeType.replace("🕷 ", "") : t.scrape.githubSyncType.replace("🔗 ", ""));
+  const statusLabel = {
+    PENDING: t.scrape.pending,
+    RUNNING: t.scrape.running,
+    COMPLETED: t.scrape.completed,
+    FAILED: t.scrape.failed,
+  }[job.status] || job.status;
   const pct = job.totalCount > 0 ? Math.round((job.processedCount / job.totalCount) * 100) : 0;
 
   const handleStop = async (e: React.MouseEvent) => {
@@ -316,7 +325,7 @@ function JobCard({ job }: { job: Job }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted">{typeLabel}</span>
-            <span className="font-mono text-sm">{STATUS_LABELS[job.status] || job.status}</span>
+            <span className="font-mono text-sm">{statusLabel}</span>
             {isRunning && <Loader2 className="h-3 w-3 animate-spin text-primary" />}
             {isRunning && (
               <button
@@ -325,7 +334,7 @@ function JobCard({ job }: { job: Job }) {
                 className="flex items-center gap-1 rounded border border-red-500/50 px-2 py-0.5 font-mono text-xs text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
               >
                 <Square className="h-3 w-3" />
-                {stopping ? "停止中..." : "停止"}
+                {stopping ? t.scrape.stopping : t.scrape.stop}
               </button>
             )}
           </div>
@@ -359,23 +368,23 @@ function JobCard({ job }: { job: Job }) {
           )}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 font-mono text-xs">
             <div>
-              <span className="text-muted-foreground">已处理</span>
+              <span className="text-muted-foreground">{t.scrape.processed}</span>
               <div className="text-foreground mt-1">{job.processedCount}</div>
             </div>
             <div>
-              <span className="text-muted-foreground">成功</span>
+              <span className="text-muted-foreground">{t.scrape.success}</span>
               <div className="text-green-500 mt-1">{job.insertedCount}</div>
             </div>
             <div>
-              <span className="text-muted-foreground">跳过</span>
+              <span className="text-muted-foreground">{t.scrape.skipped}</span>
               <div className="text-yellow-500 mt-1">{job.skippedCount}</div>
             </div>
             <div>
-              <span className="text-muted-foreground">合并</span>
+              <span className="text-muted-foreground">{t.scrape.merged}</span>
               <div className="text-blue-500 mt-1">{job.mergedCount}</div>
             </div>
             <div>
-              <span className="text-muted-foreground">失败</span>
+              <span className="text-muted-foreground">{t.scrape.failed}</span>
               <div className="text-red-500 mt-1">{job.failedCount || 0}</div>
             </div>
           </div>

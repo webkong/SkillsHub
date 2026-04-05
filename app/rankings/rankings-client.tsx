@@ -5,14 +5,15 @@ import { cn } from "@/lib/utils"
 import { Loader2 } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { skillUrl } from "@/lib/skill-url"
+import { useI18n } from "@/lib/i18n/context"
 
 type Dimension = "featured" | "hot" | "downloads" | "newest"
 
-const tabs: { key: Dimension; label: string }[] = [
-  { key: "featured", label: "⭐ 精选推荐" },
-  { key: "hot", label: "🔥 热门下载" },
-  { key: "downloads", label: "📦 全部下载" },
-  { key: "newest", label: "🆕 最新发布" },
+const tabs: { key: Dimension; labelKey: "featured" | "hot" | "allDownloads" | "newest" }[] = [
+  { key: "featured", labelKey: "featured" },
+  { key: "hot", labelKey: "hot" },
+  { key: "downloads", labelKey: "allDownloads" },
+  { key: "newest", labelKey: "newest" },
 ]
 
 interface RankedItem {
@@ -40,6 +41,7 @@ function formatNum(n: number): string {
 export function RankingsClient() {
   const searchParams = useSearchParams()
   const initialTab = (searchParams.get("tab") as Dimension) || "featured"
+  const { t } = useI18n()
 
   const [active, setActive] = useState<Dimension>(initialTab)
   const [items, setItems] = useState<RankedItem[]>([])
@@ -107,7 +109,7 @@ export function RankingsClient() {
                 : "bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
-            {tab.label}
+            {t.rankings[tab.labelKey]}
           </button>
         ))}
       </div>
@@ -118,7 +120,7 @@ export function RankingsClient() {
         </div>
       ) : items.length === 0 ? (
         <div className="py-12 text-center font-mono text-sm text-muted-foreground">
-          暂无榜单数据
+          {t.rankings.empty}
         </div>
       ) : (
         <div className="rounded border border-border bg-card overflow-hidden">
@@ -180,7 +182,7 @@ export function RankingsClient() {
           <Loader2 className="h-5 w-5 animate-spin text-primary" />
         )}
         {!hasMore && items.length > 0 && (
-          <span className="font-mono text-xs text-muted-foreground">已加载全部</span>
+          <span className="font-mono text-xs text-muted-foreground">{t.rankings.loadedAll}</span>
         )}
       </div>
     </div>

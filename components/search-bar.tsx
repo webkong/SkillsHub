@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { useRouter } from "next/navigation"
+import { useI18n } from "@/lib/i18n/context"
 
 interface SearchSuggestion {
   id: string
@@ -17,10 +18,11 @@ interface SearchBarProps {
 }
 
 export function SearchBar({
-  placeholder = "输入你想做的事情...",
+  placeholder,
   onSearch,
   showTerminalPrefix = true,
 }: SearchBarProps) {
+  const { t } = useI18n()
   const router = useRouter()
   const [query, setQuery] = useState("")
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([])
@@ -110,7 +112,7 @@ export function SearchBar({
           onChange={(e) => handleChange(e.target.value)}
           onKeyDown={handleKeyDown}
           onFocus={() => suggestions.length > 0 && setOpen(true)}
-          placeholder={placeholder}
+          placeholder={placeholder || t.nav.searchPlaceholder}
           className="flex-1 bg-transparent outline-none text-foreground placeholder:text-muted-foreground/50"
         />
       </div>

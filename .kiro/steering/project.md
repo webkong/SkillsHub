@@ -60,3 +60,13 @@ prisma/        → Schema 与 Seed
 - `npx prisma db push` — 同步 Schema
 - `npx prisma db seed` — 填充种子数据
 - CLI 构建: `cd cli && npm run build`
+
+## 多语言 (i18n)
+
+- 纯客户端方案：React Context + localStorage，不改路由结构
+- 支持语言：zh (中文) / en (English)，默认根据浏览器语言自动选择，用户切换后持久化到 localStorage
+- SEO metadata 默认英语，html lang 默认 en
+- 核心文件：`lib/i18n/types.ts` (类型), `lib/i18n/zh.ts` / `lib/i18n/en.ts` (翻译字典), `lib/i18n/context.tsx` (Provider + useI18n hook)
+- 语言切换组件：`components/language-switcher.tsx`，集成在 Navbar 中
+- 客户端组件通过 `useI18n()` 获取 `t` 对象访问翻译文本
+- 服务端组件 (Server Components) 中的中文文本暂未国际化（需要不同方案）

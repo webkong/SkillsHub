@@ -13,18 +13,20 @@ import {
   Home,
   User,
 } from "lucide-react"
-import { cn } from "@/lib/utils"
-
-const navLinks = [
-  { href: "/categories", label: "分类", icon: LayoutGrid },
-  { href: "/rankings", label: "榜单", icon: Trophy },
-  { href: "/stacks", label: "Stacks", icon: Layers },
-]
+import { useI18n } from "@/lib/i18n/context"
+import { LanguageSwitcher } from "@/components/language-switcher"
 
 export function Navbar() {
   const { data: session } = useSession()
+  const { t } = useI18n()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
+
+  const navLinks = [
+    { href: "/categories", label: t.nav.categories, icon: LayoutGrid },
+    { href: "/rankings", label: t.nav.rankings, icon: Trophy },
+    { href: "/stacks", label: t.nav.stacks, icon: Layers },
+  ]
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -54,7 +56,7 @@ export function Navbar() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="输入你想做的事情..."
+                placeholder={t.nav.searchPlaceholder}
                 className="h-8 w-full rounded border border-border bg-muted/50 pl-[5.5rem] pr-8 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               />
               <button type="submit" className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
@@ -76,8 +78,9 @@ export function Navbar() {
             ))}
           </div>
 
-          {/* 登录/用户 */}
+          {/* 语言切换 + 登录/用户 */}
           <div className="hidden items-center gap-2 md:flex">
+            <LanguageSwitcher />
             {session?.user ? (
               <div className="flex items-center gap-2">
                 <Link
@@ -90,7 +93,7 @@ export function Navbar() {
                   onClick={() => signOut()}
                   className="rounded px-2 py-1 font-mono text-xs text-muted-foreground hover:text-foreground"
                 >
-                  退出
+                  {t.common.logout}
                 </button>
               </div>
             ) : (
@@ -98,7 +101,7 @@ export function Navbar() {
                 href="/auth/login"
                 className="rounded border border-primary px-3 py-1 font-mono text-xs text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
               >
-                登录
+                {t.common.login}
               </Link>
             )}
           </div>
@@ -125,7 +128,7 @@ export function Navbar() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="搜索..."
+                  placeholder={t.nav.searchPlaceholder}
                   className="h-9 w-full rounded border border-border bg-muted/50 pl-[5.5rem] pr-8 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                 />
               </div>
@@ -145,6 +148,11 @@ export function Navbar() {
                 </Link>
               ))}
 
+              {/* 语言切换 - 移动端 */}
+              <div className="flex items-center gap-2 rounded px-3 py-2">
+                <LanguageSwitcher />
+              </div>
+
               {session?.user ? (
                 <>
                   <Link
@@ -153,13 +161,13 @@ export function Navbar() {
                     className="flex items-center gap-2 rounded px-3 py-2 font-mono text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <User className="h-4 w-4" />
-                    个人中心
+                    {t.nav.dashboard}
                   </Link>
                   <button
                     onClick={() => { signOut(); setMobileOpen(false) }}
                     className="flex items-center gap-2 rounded px-3 py-2 text-left font-mono text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
-                    退出
+                    {t.common.logout}
                   </button>
                 </>
               ) : (
@@ -168,7 +176,7 @@ export function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className="mt-1 rounded border border-primary px-3 py-2 text-center font-mono text-sm text-primary hover:bg-primary hover:text-primary-foreground"
                 >
-                  登录
+                  {t.common.login}
                 </Link>
               )}
             </div>
@@ -179,11 +187,11 @@ export function Navbar() {
       {/* 移动端底部 Tab 导航 */}
       <nav className="fixed bottom-0 left-0 right-0 z-50 flex border-t border-border bg-background/90 backdrop-blur-md md:hidden">
         {[
-          { href: "/", label: "首页", icon: Home },
-          { href: "/categories", label: "分类", icon: LayoutGrid },
-          { href: "/rankings", label: "榜单", icon: Trophy },
-          { href: "/stacks", label: "Stacks", icon: Layers },
-          { href: session?.user ? "/dashboard" : "/auth/login", label: session?.user ? "我的" : "登录", icon: User },
+          { href: "/", label: t.nav.home, icon: Home },
+          { href: "/categories", label: t.nav.categories, icon: LayoutGrid },
+          { href: "/rankings", label: t.nav.rankings, icon: Trophy },
+          { href: "/stacks", label: t.nav.stacks, icon: Layers },
+          { href: session?.user ? "/dashboard" : "/auth/login", label: session?.user ? t.nav.mine : t.common.login, icon: User },
         ].map((tab) => (
           <Link
             key={tab.href}

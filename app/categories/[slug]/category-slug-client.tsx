@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation"
 import { CategoryTree } from "@/components/category-tree"
 import { cn } from "@/lib/utils"
 import { skillUrl } from "@/lib/skill-url"
+import { useI18n } from "@/lib/i18n/context"
 
 interface CategoryData {
   id: string
@@ -30,9 +31,9 @@ interface SkillData {
 }
 
 const sortOptions = [
-  { value: "downloads", label: "下载量" },
-  { value: "createdAt", label: "最新" },
-] as const
+  { value: "downloads", labelKey: "downloads" as const },
+  { value: "createdAt", labelKey: "newest" as const },
+]
 
 function formatNum(n: number): string {
   if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, "")}万`
@@ -51,6 +52,7 @@ interface Props {
 
 export function CategorySlugClient({ categories, skills, total, currentSlug, currentSort, currentPage }: Props) {
   const router = useRouter()
+  const { t, locale } = useI18n()
   const totalPages = Math.ceil(total / 20)
 
   const navigate = (slug: string, sort?: string, page?: number) => {
@@ -69,7 +71,7 @@ export function CategorySlugClient({ categories, skills, total, currentSlug, cur
 
       <div>
         <div className="flex items-center gap-2 mb-6 font-mono text-xs">
-          <span className="text-muted-foreground">排序:</span>
+          <span className="text-muted-foreground">{t.category.sort}</span>
           {sortOptions.map((opt) => (
             <button
               key={opt.value}
@@ -81,16 +83,16 @@ export function CategorySlugClient({ categories, skills, total, currentSlug, cur
                   : "border-border text-muted-foreground hover:border-primary/50"
               )}
             >
-              {opt.label}
+              {t.category[opt.labelKey]}
             </button>
           ))}
-          <span className="ml-auto text-muted-foreground">共 {total} 个 Skills</span>
+          <span className="ml-auto text-muted-foreground">{t.category.totalSkills.replace("{count}", String(total))}</span>
         </div>
 
         {skills.length > 0 ? (
           <div className="rounded border border-border bg-card overflow-hidden">
             {skills.map((skill) => {
-              const desc = skill.descriptionZh || skill.description
+              const desc = locale === "zh" ? (skill.descriptionZh || skill.description) : skill.description
               const author = skill.author?.replace(/^@/, "") || "unknown"
               return (
                 <a
@@ -122,7 +124,7 @@ export function CategorySlugClient({ categories, skills, total, currentSlug, cur
           </div>
         ) : (
           <div className="text-center py-16 text-muted-foreground font-mono text-sm">
-            <span className="text-primary">$</span> 该分类下暂无 Skills
+            <span className="text-primary">$</span> {t.category.empty}
           </div>
         )}
 
@@ -133,7 +135,7 @@ export function CategorySlugClient({ categories, skills, total, currentSlug, cur
                 onClick={() => navigate(currentSlug, currentSort, currentPage - 1)}
                 className="rounded border border-border px-3 py-1 text-muted-foreground hover:border-primary/50"
               >
-                上一页
+                {t.category.prevPage}
               </button>
             )}
             <span className="px-3 py-1 text-muted-foreground">
@@ -144,7 +146,7 @@ export function CategorySlugClient({ categories, skills, total, currentSlug, cur
                 onClick={() => navigate(currentSlug, currentSort, currentPage + 1)}
                 className="rounded border border-border px-3 py-1 text-muted-foreground hover:border-primary/50"
               >
-                下一页
+                {t.category.nextPage}
               </button>
             )}
           </div>

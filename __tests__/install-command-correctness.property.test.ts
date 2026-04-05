@@ -14,7 +14,7 @@ const AgentTypes = ["CLAUDE", "CODEX", "GEMINI", "COPILOT", "CUSTOM"] as const;
 type AgentType = (typeof AgentTypes)[number];
 
 function getInstallCommand(skillName: string, agent: AgentType): string {
-  return `skillshub install ${skillName} --agent ${agent.toLowerCase()}`;
+  return `skillshub add ${skillName} --agent ${agent.toLowerCase()}`;
 }
 
 // --- Generators ---
@@ -33,8 +33,8 @@ describe("Feature: skillshub, Property 10: 安装命令生成正确性", () => {
       fc.property(skillNameArb, agentTypeArb, (skillName, agent) => {
         const command = getInstallCommand(skillName, agent);
 
-        // 命令格式: skillshub install {skillName} --agent {agent.toLowerCase()}
-        const expectedCommand = `skillshub install ${skillName} --agent ${agent.toLowerCase()}`;
+        // 命令格式: skillshub add {skillName} --agent {agent.toLowerCase()}
+        const expectedCommand = `skillshub add ${skillName} --agent ${agent.toLowerCase()}`;
         expect(command).toBe(expectedCommand);
 
         // 命令包含 Skill 名称
@@ -43,8 +43,8 @@ describe("Feature: skillshub, Property 10: 安装命令生成正确性", () => {
         // 命令包含正确的 Agent 标识符（小写）
         expect(command).toContain(agent.toLowerCase());
 
-        // 命令以 skillshub install 开头
-        expect(command.startsWith("skillshub install ")).toBe(true);
+        // 命令以 skillshub add 开头
+        expect(command.startsWith("skillshub add ")).toBe(true);
 
         // 命令包含 --agent 标志
         expect(command).toContain("--agent ");

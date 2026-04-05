@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { useState } from "react"
+import { useI18n } from "@/lib/i18n/context"
 
 type AgentType = "CLAUDE" | "CODEX" | "GEMINI" | "COPILOT" | "CUSTOM"
 
@@ -43,6 +44,7 @@ function formatDownloads(n: number): string {
 
 export function SkillCard({ skill, variant = "grid" }: SkillCardProps) {
   const [copied, setCopied] = useState(false)
+  const { t } = useI18n()
   const sec = securityMap[skill.securityStatus]
 
   const handleCopy = async () => {
@@ -109,7 +111,7 @@ export function SkillCard({ skill, variant = "grid" }: SkillCardProps) {
         >
           <span className="font-mono text-xs text-muted-foreground">
             <span className="text-primary">$</span>{" "}
-            {copied ? "已复制 ✓" : skill.installCommand}
+            {copied ? t.skillCard.copied : skill.installCommand}
           </span>
         </button>
       </div>

@@ -4,7 +4,7 @@ import { fetchSkillInfo, fetchStackInfo } from "../api"
 export async function installStack(args: string[]) {
   const slug = args[0]
   if (!slug) {
-    console.error("用法: skillshub install-stack <stack-slug>")
+    console.error("用法: skillshub add-stack <stack-slug>")
     process.exit(1)
   }
 

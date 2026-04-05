@@ -57,13 +57,13 @@ async function downloadSkillFiles(
 export async function install(args: string[]) {
   const name = args[0]
   if (!name) {
-    console.error(`用法: skillshub install <author/skill-name> [--agent <agent>]
+    console.error(`用法: skillshub add <author/skill-name> [--agent <agent>]
 
 支持的 agent: ${listAgentKeys().join(", ")}
 
 示例:
-  skillshub install pskoett/self-improving-agent --agent claude
-  skillshub install steipete/github --agent kiro`)
+  skillshub add pskoett/self-improving-agent --agent claude
+  skillshub add steipete/github --agent kiro`)
     process.exit(1)
   }
 

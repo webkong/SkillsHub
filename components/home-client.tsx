@@ -1,8 +1,11 @@
 "use client"
 
-import { TerminalHero, defaultHeroCommands } from "@/components/terminal/terminal-hero"
+import { TerminalHero } from "@/components/terminal/terminal-hero"
+import { InstallGuide } from "@/components/install-guide"
 import { SearchBar } from "@/components/search-bar"
 import { skillUrl } from "@/lib/skill-url"
+import { useI18n } from "@/lib/i18n/context"
+import type { Messages } from "@/lib/i18n/types"
 
 const categoryIcons: Record<string, string> = {
   "data-ai": "🤖", development: "💻", tools: "🔧", "data-analysis": "📊",
@@ -43,7 +46,8 @@ function formatNum(n: number): string {
 }
 
 function SkillCard({ skill }: { skill: ScrapedSkillData }) {
-  const desc = skill.descriptionZh || skill.description
+  const { locale } = useI18n()
+  const desc = locale === "zh" ? (skill.descriptionZh || skill.description) : skill.description
   const author = skill.author?.replace(/^@/, "") || "unknown"
   return (
     <a href={skillUrl(skill.author, skill.slug)}
@@ -72,10 +76,20 @@ function SkillCard({ skill }: { skill: ScrapedSkillData }) {
 }
 
 export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: HomeClientProps) {
+  const { t } = useI18n()
+  const heroCommands = getHeroCommands(t)
+
   return (
     <div className="min-h-screen">
       <section className="px-4 pt-12 pb-8">
-        <TerminalHero commands={defaultHeroCommands} />
+        <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center gap-6">
+          <div className="flex-1 w-full">
+            <TerminalHero commands={heroCommands} />
+          </div>
+          <div className="w-full md:w-[480px] shrink-0">
+            <InstallGuide />
+          </div>
+        </div>
       </section>
       <section className="px-4 pb-10 max-w-2xl mx-auto">
         <SearchBar onSearch={(q) => { window.location.href = `/search?q=${encodeURIComponent(q)}` }} />
@@ -86,9 +100,9 @@ export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: Ho
         <section>
           <div className="flex items-center justify-between mb-6">
             <h2 className="font-mono text-sm text-muted-foreground">
-              {"// ─── 精选推荐 ─────────────────────────────────"}
+              {"// ─── " + t.home.featured + " ─────────────────────────────────"}
             </h2>
-            <a href="/rankings?tab=featured" className="font-mono text-xs text-primary hover:underline">更多 →</a>
+            <a href="/rankings?tab=featured" className="font-mono text-xs text-primary hover:underline">{t.common.more}</a>
           </div>
           {featuredSkills.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -96,7 +110,7 @@ export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: Ho
             </div>
           ) : (
             <div className="text-center py-8 text-muted-foreground font-mono text-sm">
-              <span className="text-primary">$</span> 暂无精选 Skills
+              <span className="text-primary">$</span> {t.home.featuredEmpty}
             </div>
           )}
         </section>
@@ -104,7 +118,7 @@ export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: Ho
         {/* 热门分类 */}
         <section>
           <h2 className="font-mono text-sm text-muted-foreground mb-6">
-            {"// ─── 热门分类 ─────────────────────────────────"}
+            {"// ─── " + t.home.hotCategories + " ─────────────────────────────────"}
           </h2>
           {categories.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
@@ -119,7 +133,7 @@ export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: Ho
             </div>
           ) : (
             <div className="text-center py-8 text-muted-foreground font-mono text-sm">
-              <span className="text-primary">$</span> 暂无分类数据
+              <span className="text-primary">$</span> {t.home.categoriesEmpty}
             </div>
           )}
         </section>
@@ -128,9 +142,9 @@ export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: Ho
         <section>
           <div className="flex items-center justify-between mb-6">
             <h2 className="font-mono text-sm text-muted-foreground">
-              {"// ─── 热门下载 ─────────────────────────────────"}
+              {"// ─── " + t.home.hotDownloads + " ─────────────────────────────────"}
             </h2>
-            <a href="/rankings?tab=hot" className="font-mono text-xs text-primary hover:underline">更多 →</a>
+            <a href="/rankings?tab=hot" className="font-mono text-xs text-primary hover:underline">{t.common.more}</a>
           </div>
           {hotSkills.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -138,7 +152,7 @@ export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: Ho
             </div>
           ) : (
             <div className="text-center py-8 text-muted-foreground font-mono text-sm">
-              <span className="text-primary">$</span> 暂无热门 Skills
+              <span className="text-primary">$</span> {t.home.hotEmpty}
             </div>
           )}
         </section>
@@ -147,7 +161,7 @@ export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: Ho
         {stacks.length > 0 && (
           <section>
             <h2 className="font-mono text-sm text-muted-foreground mb-6">
-              {"// ─── 推荐 Stacks ─────────────────────────────"}
+              {"// ─── " + t.home.recommendedStacks + " ─────────────────────────────"}
             </h2>
             <div className="flex gap-4 overflow-x-auto pb-2 -mx-4 px-4 snap-x">
               {stacks.map((stack) => (
@@ -158,7 +172,7 @@ export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: Ho
                     <span className="font-mono text-sm text-foreground font-medium truncate">{stack.name}</span>
                   </div>
                   <p className="text-xs text-muted-foreground line-clamp-2 mb-3">{stack.description}</p>
-                  <div className="font-mono text-xs text-primary">包含 {stack._count.items} 个 Skills</div>
+                  <div className="font-mono text-xs text-primary">{t.home.stackSkillCount.replace("{count}", String(stack._count.items))}</div>
                 </a>
               ))}
             </div>
@@ -168,4 +182,14 @@ export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: Ho
       </div>
     </div>
   )
+}
+
+function getHeroCommands(t: Messages) {
+  return [
+    { text: t.hero.search, type: "command" as const },
+    { text: t.hero.searching, type: "output" as const, delay: 400 },
+    { text: t.hero.found, type: "success" as const, delay: 800 },
+    { text: t.hero.install, type: "command" as const, delay: 600 },
+    { text: t.hero.installed, type: "success" as const, delay: 500 },
+  ]
 }

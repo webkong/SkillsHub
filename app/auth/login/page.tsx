@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Github, Loader2 } from "lucide-react"
+import { useI18n } from "@/lib/i18n/context"
 
 export default function LoginPage() {
   const searchParams = useSearchParams()
@@ -13,6 +14,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+  const { t } = useI18n()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -28,12 +30,12 @@ export default function LoginPage() {
       })
 
       if (res?.error) {
-        setError("邮箱或密码错误")
+        setError(t.auth.emailOrPasswordError)
       } else if (res?.url) {
         window.location.href = res.url
       }
     } catch {
-      setError("登录失败，请稍后重试")
+      setError(t.auth.loginFailed)
     } finally {
       setLoading(false)
     }
@@ -103,7 +105,7 @@ export default function LoginPage() {
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  "登录"
+                  t.common.login
                 )}
               </button>
             </form>
@@ -123,17 +125,17 @@ export default function LoginPage() {
               className="flex h-9 w-full items-center justify-center gap-2 rounded border border-border font-mono text-sm text-foreground transition-colors hover:bg-muted"
             >
               <Github className="h-4 w-4" />
-              GitHub 登录
+              {t.auth.githubLogin}
             </button>
 
             {/* 注册链接 */}
             <p className="mt-5 text-center font-mono text-xs text-muted-foreground">
-              还没有账号？{" "}
+              {t.auth.noAccount}
               <Link
                 href="/auth/register"
                 className="text-primary hover:underline"
               >
-                注册
+                {t.common.register}
               </Link>
             </p>
           </div>

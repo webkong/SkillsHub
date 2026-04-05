@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Loader2 } from "lucide-react"
+import { useI18n } from "@/lib/i18n/context"
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -12,6 +13,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+  const { t } = useI18n()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -28,13 +30,13 @@ export default function RegisterPage() {
       const data = await res.json()
 
       if (!res.ok) {
-        setError(data.error || "注册失败")
+        setError(data.error || t.auth.registerError)
         return
       }
 
       router.push("/auth/login")
     } catch {
-      setError("注册失败，请稍后重试")
+      setError(t.auth.registerFailed)
     } finally {
       setLoading(false)
     }
@@ -76,7 +78,7 @@ export default function RegisterPage() {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="你的名字（可选）"
+                  placeholder={t.auth.namePlaceholder}
                   className="h-9 w-full rounded border border-border bg-muted/50 px-3 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </div>
@@ -105,7 +107,7 @@ export default function RegisterPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   minLength={6}
-                  placeholder="至少 6 位"
+                  placeholder={t.auth.passwordPlaceholder}
                   className="h-9 w-full rounded border border-border bg-muted/50 px-3 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </div>
@@ -118,19 +120,19 @@ export default function RegisterPage() {
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  "注册"
+                  t.common.register
                 )}
               </button>
             </form>
 
             {/* 登录链接 */}
             <p className="mt-5 text-center font-mono text-xs text-muted-foreground">
-              已有账号？{" "}
+              {t.auth.hasAccount}
               <Link
                 href="/auth/login"
                 className="text-primary hover:underline"
               >
-                登录
+                {t.common.login}
               </Link>
             </p>
           </div>

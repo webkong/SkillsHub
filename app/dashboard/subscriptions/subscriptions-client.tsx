@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { unsubscribe } from "@/lib/actions/subscription"
+import { useI18n } from "@/lib/i18n/context"
 
 interface Subscription {
   id: string
@@ -19,6 +20,7 @@ export function SubscriptionsClient({
 }) {
   const [subscriptions, setSubscriptions] = useState(initial)
   const [loading, setLoading] = useState<string | null>(null)
+  const { t } = useI18n()
 
   async function handleUnsubscribe(id: string) {
     setLoading(id)
@@ -35,7 +37,7 @@ export function SubscriptionsClient({
         <p className="font-mono text-sm text-muted-foreground">
           $ ls subscriptions/
         </p>
-        <p className="mt-2 text-sm text-muted-foreground">暂无订阅</p>
+        <p className="mt-2 text-sm text-muted-foreground">{t.dashboard.noSubscriptions}</p>
       </div>
     )
   }
@@ -50,7 +52,7 @@ export function SubscriptionsClient({
           <div className="flex items-center gap-2 px-4 py-2 border-b border-border bg-muted/50">
             <span className="w-2.5 h-2.5 rounded-full bg-accent shrink-0" />
             <span className="font-mono text-xs text-muted-foreground">
-              {sub.type === "SKILL" ? "🔔 Skill" : "📂 分类"}
+              {sub.type === "SKILL" ? t.subscription.skill : t.subscription.category}
             </span>
             {sub.skill && (
               <Link
@@ -65,7 +67,7 @@ export function SubscriptionsClient({
               disabled={loading === sub.id}
               className="ml-auto font-mono text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
             >
-              {loading === sub.id ? "退订中..." : "退订"}
+              {loading === sub.id ? t.subscription.unsubscribing : t.subscription.unsubscribe}
             </button>
           </div>
           {sub.skill && (

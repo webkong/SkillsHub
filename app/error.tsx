@@ -1,6 +1,7 @@
 "use client"
 
 import { TerminalWindow } from "@/components/terminal/terminal-window"
+import { useI18n } from "@/lib/i18n/context"
 
 export default function Error({
   error,
@@ -9,6 +10,8 @@ export default function Error({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const { t } = useI18n()
+
   return (
     <div className="flex items-center justify-center min-h-[60vh] px-4">
       <TerminalWindow title="error" className="max-w-lg w-full">
@@ -17,7 +20,7 @@ export default function Error({
             <span className="text-primary">$</span> skillshub run
           </p>
           <p className="text-destructive">
-            &gt; Error: {error.message || "发生了未知错误"}
+            &gt; Error: {error.message || t.error.unknown}
           </p>
           {error.digest && (
             <p className="text-muted-foreground text-xs">

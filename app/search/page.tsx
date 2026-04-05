@@ -67,7 +67,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                   ratingCount: skill.ratingCount,
                   securityStatus: "passed",
                   supportedAgents: skill.supportedAgents,
-                  installCommand: `skillshub install @${skill.slug}`,
+                  installCommand: `skillshub add @${skill.slug}`,
                 }}
               />
             ))}

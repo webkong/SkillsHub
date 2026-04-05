@@ -73,7 +73,7 @@ export function TerminalHero({
 
   return (
     <TerminalWindow title="skillshub" className="w-full max-w-2xl mx-auto">
-      <div ref={containerRef} className="min-h-[200px] max-h-[300px] overflow-y-auto space-y-1">
+      <div ref={containerRef} className="min-h-[200px] max-h-[200px] overflow-y-auto space-y-1">
         {lines.map((line, i) => (
           <Line key={i} text={line.text} type={line.type} />
         ))}
@@ -128,10 +128,4 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-export const defaultHeroCommands: TerminalCommand[] = [
-  { text: 'skillshub search "帮我做PPT"', type: "command" },
-  { text: "> 正在搜索匹配的 Skills...", type: "output", delay: 400 },
-  { text: "✓ 找到 12 个匹配 Skills", type: "success", delay: 800 },
-  { text: "skillshub install @ppt-master", type: "command", delay: 600 },
-  { text: "> 安装成功 ✓", type: "success", delay: 500 },
-]
+export const defaultHeroCommands = [] as TerminalCommand[]

@@ -1,6 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
+import { useI18n } from "@/lib/i18n/context"
 
 export interface RankedSkill {
   rank: number
@@ -43,10 +44,12 @@ function getDimensionValue(item: RankedSkill, dimension: RankingListProps["dimen
 }
 
 export function RankingList({ items, dimension, highlightTop = 3 }: RankingListProps) {
+  const { t } = useI18n()
+
   if (items.length === 0) {
     return (
       <div className="py-12 text-center font-mono text-sm text-muted-foreground">
-        暂无榜单数据
+        {t.rankingList.empty}
       </div>
     )
   }

@@ -4,8 +4,8 @@ import { Navbar } from "@/components/navbar"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  title: "SkillsHub - AI Agent Skills 市场",
-  description: "发现、安装、管理 AI Agent Skills 的一站式平台",
+  title: "SkillsHub - AI Agent Skills Marketplace",
+  description: "Discover, install, and manage AI Agent Skills in one place",
 }
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="zh-CN" className="dark">
+    <html lang="en" className="dark">
       <body>
         <Providers>
           <Navbar />

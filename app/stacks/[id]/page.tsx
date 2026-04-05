@@ -67,7 +67,7 @@ export default async function StackDetailPage({ params }: Props) {
             {stack.description || "暂无描述"}
           </p>
           <div className="font-mono text-xs text-muted-foreground">
-            <span className="text-primary">$</span> skillshub install --stack {stack.slug}
+            <span className="text-primary">$</span> skillshub add --stack {stack.slug}
           </div>
         </div>
       </div>
