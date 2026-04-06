@@ -27,3 +27,9 @@ nginx/certs/*.pem
 nginx/certs/*.key
 
 /app/generated/prisma
+
+# Database backups
+backups/
+
+# Pipeline logs
+logs/

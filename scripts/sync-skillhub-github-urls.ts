@@ -13,6 +13,36 @@ import { PrismaClient } from "@prisma/client"
 const prisma = new PrismaClient()
 const DELAY_MS = 100
 
+/**
+ * 标准化 GitHub URL 为可直接访问的格式
+ * 输入: https://github.com/owner/repo#skills~tmux
+ * 输出: https://github.com/owner/repo/tree/main/skills/tmux
+ *
+ * 输入: https://github.com/owner/repo#src-gateway-methods
+ * 输出: https://github.com/owner/repo/tree/main/src-gateway-methods
+ *
+ * 输入: https://github.com/owner/repo (无 fragment)
+ * 输出: https://github.com/owner/repo
+ */
+function normalizeGithubUrl(raw: string): string {
+  const cleaned = raw.replace(/[)}\]\\]+$/, "")
+  const hashIdx = cleaned.indexOf("#")
+
+  if (hashIdx === -1) return cleaned
+
+  const repoUrl = cleaned.slice(0, hashIdx)
+  const fragment = cleaned.slice(hashIdx + 1)
+
+  // ~ 是目录分隔符，替换为 /
+  let subPath = fragment.replace(/~/g, "/")
+  // 去掉开头的 .（如 .agents-skills-xxx）
+  subPath = subPath.replace(/^\./, "")
+
+  if (!subPath) return repoUrl
+
+  return `${repoUrl}/tree/main/${subPath}`
+}
+
 function parseGithubLink(html: string): string | null {
   const matches = html.match(/https:\/\/github\.com\/(?!keyuyuan\/)[^"'\s<>\\]+/gi)
   if (!matches) return null
@@ -22,13 +52,10 @@ function parseGithubLink(html: string): string | null {
     if (raw.includes("/actions/")) continue
 
     const cleaned = raw.replace(/[)}\]\\]+$/, "")
-    // 提取 owner/repo：去掉 https://github.com/ 后取前两段
-    const pathPart = cleaned.replace("https://github.com/", "")
-    const segments = pathPart.split("/")
+    const segments = cleaned.replace("https://github.com/", "").split("/")
     if (segments.length < 2 || !segments[0] || !segments[1]) continue
 
-    // 有效的 owner/repo
-    return cleaned
+    return normalizeGithubUrl(cleaned)
   }
 
   return null

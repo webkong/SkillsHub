@@ -4,8 +4,8 @@ import { HomeClient } from "@/components/home-client"
 export const dynamic = "force-dynamic"
 
 const CATEGORY_SLUGS = [
-  "data-ai", "development", "tools", "data-analysis",
-  "content-media", "testing-security", "business",
+  "development", "data-ai", "content-media", "testing-security",
+  "tools", "business", "research", "documentation", "databases", "devops",
 ]
 
 export default async function Home() {
