@@ -6,13 +6,51 @@ import { getAgentDir, listAgentKeys, AGENT_MAP } from "../agents"
 
 const API_BASE = "https://api.github.com"
 
-// ── Tarball download (primary) ──────────────────────────────────────
+// ── GitHub URL parser ───────────────────────────────────────────────
+
+interface RepoTarget {
+  owner: string
+  repo: string
+  subPath: string // "" for root, "skills/author/name" for monorepo
+}
+
+/**
+ * Resolve author/skill to a GitHub repo target.
+ * 1. Try as independent repo: github.com/{author}/{skill}
+ * 2. Fallback to openclaw monorepo: github.com/openclaw/skills/skills/{author}/{skill}
+ */
+async function resolveRepoTarget(owner: string, slug: string): Promise<RepoTarget> {
+  // First try as independent repo
+  const checkUrl = `${API_BASE}/repos/${owner}/${slug}`
+  const res = await fetch(checkUrl, {
+    headers: { "User-Agent": "skillshub-cli", Accept: "application/vnd.github.v3+json" },
+  })
+
+  if (res.ok) {
+    return { owner, repo: slug, subPath: "" }
+  }
+
+  // Fallback: check openclaw/skills monorepo
+  const monoUrl = `${API_BASE}/repos/openclaw/skills/contents/skills/${owner}/${slug}`
+  const monoRes = await fetch(monoUrl, {
+    headers: { "User-Agent": "skillshub-cli", Accept: "application/vnd.github.v3+json" },
+  })
+
+  if (monoRes.ok) {
+    return { owner: "openclaw", repo: "skills", subPath: `skills/${owner}/${slug}` }
+  }
+
+  // Default: assume independent repo (will fail at download if wrong)
+  return { owner, repo: slug, subPath: "" }
+}
+
+// ── Tarball download ────────────────────────────────────────────────
 
 async function downloadViaTarball(
-  owner: string,
-  repo: string,
+  target: RepoTarget,
   targetDir: string
 ): Promise<number> {
+  const { owner, repo, subPath } = target
   const branches = ["main", "master"]
   let tarBuffer: Buffer | null = null
 
@@ -43,7 +81,6 @@ async function downloadViaTarball(
     throw new Error("tar extraction failed")
   }
 
-  // Find the extracted root directory (e.g. repo-main/)
   const extracted = fs.readdirSync(tmpDir).filter(
     (f) => f !== "archive.tar.gz" && fs.statSync(path.join(tmpDir, f)).isDirectory()
   )
@@ -51,9 +88,17 @@ async function downloadViaTarball(
     throw new Error("No directory found in archive")
   }
 
-  const srcDir = path.join(tmpDir, extracted[0])
-  const count = copyDir(srcDir, targetDir)
+  // If subPath specified, copy only that subdirectory
+  let srcDir = path.join(tmpDir, extracted[0])
+  if (subPath) {
+    srcDir = path.join(srcDir, subPath)
+    if (!fs.existsSync(srcDir)) {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+      throw new Error(`Sub-path "${subPath}" not found in archive`)
+    }
+  }
 
+  const count = copyDir(srcDir, targetDir)
   fs.rmSync(tmpDir, { recursive: true, force: true })
   return count
 }
@@ -102,42 +147,54 @@ async function downloadFileContent(url: string): Promise<string> {
 }
 
 async function downloadViaContentsAPI(
+  target: RepoTarget,
+  targetDir: string
+): Promise<number> {
+  return downloadContentsRecursive(target.owner, target.repo, targetDir, target.subPath)
+}
+
+async function downloadContentsRecursive(
   owner: string,
   repo: string,
   targetDir: string,
-  subPath = ""
+  subPath: string
 ): Promise<number> {
   const contents = await fetchGithubContents(owner, repo, subPath)
   let count = 0
 
   for (const item of contents) {
     const localPath = path.join(targetDir, item.name)
-
     if (item.type === "dir") {
       fs.mkdirSync(localPath, { recursive: true })
-      count += await downloadViaContentsAPI(owner, repo, localPath, item.path)
+      count += await downloadContentsRecursive(owner, repo, localPath, item.path)
     } else if (item.type === "file" && item.download_url) {
       const content = await downloadFileContent(item.download_url)
       fs.writeFileSync(localPath, content)
       count++
     }
   }
-
   return count
 }
 
-// ── Combined download: tarball first, fallback to Contents API ──────
+// ── Combined download ───────────────────────────────────────────────
 
-async function downloadSkillFiles(
-  owner: string,
-  repo: string,
-  targetDir: string
-): Promise<number> {
+async function downloadSkillFiles(target: RepoTarget, targetDir: string): Promise<number> {
+  // For monorepo subPath, prefer Contents API (avoids downloading entire large repo)
+  if (target.subPath) {
+    try {
+      return await downloadViaContentsAPI(target, targetDir)
+    } catch {
+      console.log(`> Contents API failed, trying tarball...`)
+      return await downloadViaTarball(target, targetDir)
+    }
+  }
+
+  // For independent repos, prefer tarball
   try {
-    return await downloadViaTarball(owner, repo, targetDir)
+    return await downloadViaTarball(target, targetDir)
   } catch {
     console.log(`> Tarball unavailable, falling back to Contents API...`)
-    return await downloadViaContentsAPI(owner, repo, targetDir)
+    return await downloadViaContentsAPI(target, targetDir)
   }
 }
 
@@ -166,6 +223,13 @@ Examples:
   const agentIdx = args.indexOf("--agent")
   const agentKey = agentIdx !== -1 ? args[agentIdx + 1] : null
 
+  // Resolve to actual GitHub repo + subPath
+  console.log(`> Resolving ${owner}/${slug}...`)
+  const target = await resolveRepoTarget(owner, slug)
+  if (target.subPath) {
+    console.log(`> Found in monorepo: ${target.owner}/${target.repo} → ${target.subPath}`)
+  }
+
   const defaultDir = path.join(
     process.env.HOME || process.env.USERPROFILE || "",
     ".skillshub",
@@ -183,7 +247,7 @@ Examples:
     fs.mkdirSync(skillDir, { recursive: true })
 
     console.log(`> Downloading ${owner}/${slug} from GitHub...`)
-    const fileCount = await downloadSkillFiles(owner, slug, skillDir)
+    const fileCount = await downloadSkillFiles(target, skillDir)
     console.log(`> Download complete, ${fileCount} files`)
 
     const config = loadConfig()
@@ -222,7 +286,7 @@ Supported agents: ${listAgentKeys().join(", ")}`)
 
     console.log(`> Downloading ${owner}/${slug} from GitHub...`)
     try {
-      const fileCount = await downloadSkillFiles(owner, slug, skillDir)
+      const fileCount = await downloadSkillFiles(target, skillDir)
       console.log(`> Download complete, ${fileCount} files`)
     } catch (err) {
       fs.rmSync(skillDir, { recursive: true })

@@ -51,11 +51,22 @@ export async function dequeue(): Promise<string | null> {
   const running = await redis.get(RUNNING_KEY);
   if (running) return null;
 
-  const jobId = await redis.lpop(QUEUE_KEY);
-  if (!jobId) return null;
+  // 跳过已完成/失败的残留任务
+  while (true) {
+    const jobId = await redis.lpop(QUEUE_KEY);
+    if (!jobId) return null;
 
-  await redis.set(RUNNING_KEY, jobId);
-  return jobId;
+    const job = await prisma.scrapeJob.findUnique({
+      where: { id: jobId },
+      select: { status: true },
+    });
+    // 只执行 PENDING 状态的任务
+    if (job && job.status === "PENDING") {
+      await redis.set(RUNNING_KEY, jobId);
+      return jobId;
+    }
+    // 其他状态（COMPLETED/FAILED/RUNNING）跳过
+  }
 }
 
 /**

@@ -298,5 +298,6 @@ export const en: Messages = {
     "blockchain": "Blockchain",
     "lifestyle": "Lifestyle",
     "documentation": "Documentation",
+    "uncategorized": "Uncategorized",
   },
 }

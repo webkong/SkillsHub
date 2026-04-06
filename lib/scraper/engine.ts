@@ -129,6 +129,12 @@ export async function run(jobId: string, sources: ScrapeSource[], mode: ScrapeMo
         }, { mode });
 
         for await (const batch of generator) {
+          // 检查是否被请求停止
+          if (await queue.shouldStop(jobId)) {
+            await adapter.dispose();
+            throw new Error("用户手动停止");
+          }
+
           await processBatch(jobId, source, batch, stats);
           consecutiveErrors = 0;
 

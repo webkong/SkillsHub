@@ -300,5 +300,6 @@ export const zh: Messages = {
     "blockchain": "区块链",
     "lifestyle": "生活",
     "documentation": "文档",
+    "uncategorized": "未分类",
   },
 }
