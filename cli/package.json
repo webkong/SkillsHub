@@ -1,9 +1,9 @@
 {
-  "name": "skillshub",
+  "name": "sklhub",
   "version": "0.1.0",
-  "description": "AI Agent Skills 市场命令行工具",
+  "description": "CLI for SkillsHub — discover, install and manage AI Agent skills",
   "bin": {
-    "skillshub": "./dist/index.js"
+    "sklhub": "./dist/index.js"
   },
   "files": [
     "dist"
@@ -19,8 +19,15 @@
     "cli",
     "claude",
     "codex",
-    "gemini"
+    "gemini",
+    "copilot",
+    "cursor",
+    "kiro",
+    "windsurf",
+    "mcp",
+    "skill-marketplace"
   ],
+  "author": "SkillsHub",
   "license": "MIT",
   "engines": {
     "node": ">=18"

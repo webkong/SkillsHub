@@ -203,13 +203,13 @@ async function downloadSkillFiles(target: RepoTarget, targetDir: string): Promis
 export async function install(args: string[]) {
   const name = args[0]
   if (!name) {
-    console.error(`Usage: skillshub add <author/skill-name> [--agent <agent>]
+    console.error(`Usage: sklhub add <author/skill-name> [--agent <agent>]
 
 Supported agents: ${listAgentKeys().join(", ")}
 
 Examples:
-  skillshub add pskoett/self-improving-agent --agent claude
-  skillshub add steipete/github --agent kiro`)
+  sklhub add pskoett/self-improving-agent --agent claude
+  sklhub add steipete/github --agent kiro`)
     process.exit(1)
   }
 
