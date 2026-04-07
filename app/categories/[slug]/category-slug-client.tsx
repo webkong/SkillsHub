@@ -1,7 +1,6 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { CategoryTree } from "@/components/category-tree"
 import { cn } from "@/lib/utils"
 import { skillUrl } from "@/lib/skill-url"
 import { useI18n } from "@/lib/i18n/context"
@@ -59,17 +58,43 @@ export function CategorySlugClient({ categories, skills, total, currentSlug, cur
     router.push(`/categories/${slug}?sort=${sort || currentSort}&page=${page || 1}`)
   }
 
+  // 未分类放最后
+  const sortedCategories = [...categories].sort((a, b) => {
+    if (a.slug === "uncategorized") return 1
+    if (b.slug === "uncategorized") return -1
+    return 0
+  })
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8">
-      <div className="rounded border border-border bg-card p-4 h-fit lg:sticky lg:top-20">
-        <CategoryTree
-          categories={categories}
-          selectedSlug={currentSlug}
-          onSelect={(slug) => navigate(slug)}
-        />
+    <div className="space-y-6">
+      {/* 分类标签列表 */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => router.push("/categories")}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 font-mono text-xs transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-foreground text-muted-foreground"
+        >
+          ALL
+        </button>
+        {sortedCategories.map((cat) => (
+          <button
+            key={cat.id}
+            onClick={() => navigate(cat.slug)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-4 py-2 font-mono text-xs transition-colors",
+              currentSlug === cat.slug
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:bg-primary/5 hover:text-foreground"
+            )}
+          >
+            <span>{cat.icon || "📁"}</span>
+            <span>{cat.name}</span>
+            <span className="opacity-70">({cat.skillCount})</span>
+          </button>
+        ))}
       </div>
 
-      <div>
+      {/* 技能列表 */}
+      <div className="max-w-6xl">
         <div className="flex items-center gap-2 mb-6 font-mono text-xs">
           <span className="text-muted-foreground">{t.category.sort}</span>
           {sortOptions.map((opt) => (

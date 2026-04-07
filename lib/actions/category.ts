@@ -79,3 +79,35 @@ export async function getCategorySkills(
 
   return { skills, total };
 }
+
+export async function getAllSkills(
+  page = 1,
+  limit = 20,
+  sortBy: "downloads" | "ratingAvg" | "createdAt" = "downloads"
+) {
+  const [skills, total] = await Promise.all([
+    prisma.scrapedSkill.findMany({
+      where: { isPublished: true },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        descriptionZh: true,
+        downloads: true,
+        stars: true,
+        githubStars: true,
+        author: true,
+        version: true,
+        category: { select: { name: true, slug: true } },
+        createdAt: true,
+      },
+      orderBy: { [sortBy]: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.scrapedSkill.count({ where: { isPublished: true } }),
+  ]);
+
+  return { skills, total };
+}
