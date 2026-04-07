@@ -80,7 +80,7 @@ function buildSkillDetail(skill: SkillDbRecord): SkillDetail {
     author: authorName,
     description: skill.description,
     content: skill.content,
-    installCommand: `skillshub add ${skill.name} --agent ${(skill.supportedAgents[0] ?? "CLAUDE").toLowerCase()}`,
+    installCommand: `sklhub add ${skill.name} --agent ${(skill.supportedAgents[0] ?? "CLAUDE").toLowerCase()}`,
     downloads: skill.downloads,
     ratingAvg: skill.ratingAvg,
     ratingCount: skill.ratingCount,

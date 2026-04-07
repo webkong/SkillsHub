@@ -17,7 +17,7 @@ export default function Error({
       <TerminalWindow title="error" className="max-w-lg w-full">
         <div className="space-y-2">
           <p>
-            <span className="text-primary">$</span> skillshub run
+            <span className="text-primary">$</span> sklhub run
           </p>
           <p className="text-destructive">
             &gt; Error: {error.message || t.error.unknown}

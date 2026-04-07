@@ -41,10 +41,10 @@ export const zh: Messages = {
     stackSkillCount: "包含 {count} 个 Skills",
   },
   hero: {
-    search: 'skillshub search "帮我做PPT"',
+    search: 'sklhub search "帮我做PPT"',
     searching: "> 正在搜索匹配的 Skills...",
     found: "✓ 找到 12 个匹配 Skills",
-    install: "skillshub add @ppt-master",
+    install: "sklhub add @ppt-master",
     installed: "> 安装成功 ✓",
   },
   installGuide: {

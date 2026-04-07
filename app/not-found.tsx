@@ -6,7 +6,7 @@ export default function NotFound() {
       <TerminalWindow title="404" className="max-w-lg w-full">
         <div className="space-y-2">
           <p>
-            <span className="text-primary">$</span> skillshub find page
+            <span className="text-primary">$</span> sklhub find page
           </p>
           <p className="text-destructive">
             &gt; Error: Page not found (404)

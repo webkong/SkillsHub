@@ -65,7 +65,7 @@ export default async function SkillDetailPage({ params }: Props) {
   return (
     <div className="space-y-6">
       <TerminalWindow title={`skills/${skill.name}`}>
-        <p className="text-primary">$ skillshub edit --skill {skill.name}</p>
+        <p className="text-primary">$ sklhub edit --skill {skill.name}</p>
         <p className="text-muted-foreground">编辑 Skill 信息、管理版本和发布状态。</p>
       </TerminalWindow>
 

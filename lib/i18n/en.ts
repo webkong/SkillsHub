@@ -41,10 +41,10 @@ export const en: Messages = {
     stackSkillCount: "Contains {count} Skills",
   },
   hero: {
-    search: 'skillshub search "make a PPT"',
+    search: 'sklhub search "make a PPT"',
     searching: "> Searching for matching Skills...",
     found: "✓ Found 12 matching Skills",
-    install: "skillshub add @ppt-master",
+    install: "sklhub add @ppt-master",
     installed: "> Installed successfully ✓",
   },
   installGuide: {

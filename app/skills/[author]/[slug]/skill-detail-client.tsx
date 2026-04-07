@@ -248,7 +248,7 @@ function InstallModal({ author, slug, onClose }: { author: string; slug: string;
   };
 
   const agentKeys = Array.from(selected).join(",");
-  const installCmd = `npx skillshub add ${author}/${slug} --agent ${agentKeys}`;
+  const installCmd = `npx sklhub add ${author}/${slug} --agent ${agentKeys}`;
 
   const handleCopy = async () => {
     if (!selected.size) return;
@@ -429,7 +429,7 @@ function SkillMdViewer({ content }: { content: string }) {
 function InstallCard({ author, slug }: { author: string; slug: string }) {
   const [copied, setCopied] = useState(false);
   const { t } = useI18n();
-  const cmd = `npx skillshub add ${author}/${slug}`;
+  const cmd = `npx sklhub add ${author}/${slug}`;
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(cmd);

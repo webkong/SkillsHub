@@ -56,7 +56,7 @@ export default async function StacksPage() {
                   {stack.description || "暂无描述"}
                 </p>
                 <div className="mt-3 font-mono text-xs text-muted-foreground">
-                  <span className="text-primary">$</span> skillshub add --stack {stack.slug}
+                  <span className="text-primary">$</span> sklhub add --stack {stack.slug}
                 </div>
               </div>
             </Link>

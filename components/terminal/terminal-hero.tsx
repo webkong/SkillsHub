@@ -72,7 +72,7 @@ export function TerminalHero({
   }, [lines, currentText])
 
   return (
-    <TerminalWindow title="skillshub" className="w-full max-w-2xl mx-auto">
+    <TerminalWindow title="sklhub" className="w-full max-w-2xl mx-auto">
       <div ref={containerRef} className="min-h-[200px] max-h-[200px] overflow-y-auto space-y-1">
         {lines.map((line, i) => (
           <Line key={i} text={line.text} type={line.type} />

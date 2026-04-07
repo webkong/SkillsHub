@@ -7,9 +7,9 @@ const PKG_MANAGERS = ["npm", "pnpm", "bun"] as const
 type PkgManager = (typeof PKG_MANAGERS)[number]
 
 const INSTALL_COMMANDS: Record<PkgManager, string> = {
-  npm: "npx skillshub add quincygunter/summarize",
-  pnpm: "pnpm dlx skillshub add quincygunter/summarize",
-  bun: "bunx skillshub add quincygunter/summarize",
+  npm: "npx sklhub add quincygunter/summarize",
+  pnpm: "pnpm dlx sklhub add quincygunter/summarize",
+  bun: "bunx sklhub add quincygunter/summarize",
 }
 
 export function InstallGuide() {

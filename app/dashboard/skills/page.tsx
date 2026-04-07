@@ -57,7 +57,7 @@ export default async function SkillsPage({ searchParams }: Props) {
   return (
     <div className="space-y-6">
       <TerminalWindow title="skills">
-        <p className="text-primary">$ skillshub skills --list</p>
+        <p className="text-primary">$ sklhub skills --list</p>
         <p className="text-muted-foreground">共 {skills.length} 个 Skill</p>
       </TerminalWindow>
 

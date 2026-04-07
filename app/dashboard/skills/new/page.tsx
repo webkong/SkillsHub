@@ -63,7 +63,7 @@ export default function NewSkillPage() {
   return (
     <div>
       <TerminalWindow title="skills/new">
-        <p className="text-primary">$ skillshub publish --new</p>
+        <p className="text-primary">$ sklhub publish --new</p>
         <p className="text-muted-foreground">粘贴或编辑你的 SKILL.md 内容，然后点击发布。</p>
       </TerminalWindow>
 

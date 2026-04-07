@@ -59,7 +59,7 @@ export default function LoginPage() {
           {/* 表单内容 */}
           <div className="p-6">
             <p className="mb-6 font-mono text-sm text-primary">
-              $ skillshub login
+              $ sklhub login
             </p>
 
             {error && (
