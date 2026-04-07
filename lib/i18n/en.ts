@@ -108,6 +108,12 @@ export const en: Messages = {
     noFavorites: "No favorites yet",
     goDiscover: "Discover →",
     noSubscriptions: "No subscriptions",
+    sidebarOverview: "Overview",
+    sidebarFavorites: "Favorites",
+    sidebarSubscriptions: "Subscriptions",
+    sidebarSkills: "Skills",
+    sidebarScrape: "Scrape",
+    sidebarProfile: "Settings",
   },
   favorite: {
     title: "My Favorites",

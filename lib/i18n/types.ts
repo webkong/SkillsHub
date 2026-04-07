@@ -118,6 +118,13 @@ export interface Messages {
     noFavorites: string
     goDiscover: string
     noSubscriptions: string
+    // Sidebar
+    sidebarOverview: string
+    sidebarFavorites: string
+    sidebarSubscriptions: string
+    sidebarSkills: string
+    sidebarScrape: string
+    sidebarProfile: string
   }
   // 收藏
   favorite: {

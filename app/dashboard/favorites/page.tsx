@@ -30,18 +30,7 @@ export default async function FavoritesPage() {
   })
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <div className="flex items-center gap-2 mb-6">
-        <Link
-          href="/dashboard"
-          className="font-mono text-xs text-muted-foreground hover:text-foreground"
-        >
-          dashboard
-        </Link>
-        <span className="font-mono text-xs text-muted-foreground">/</span>
-        <span className="font-mono text-xs text-foreground">favorites</span>
-      </div>
-
+    <>
       <h1 className="font-mono text-sm text-muted-foreground mb-6">
         {"// ─── 我的收藏 ─────────────────────────────────"}
       </h1>
@@ -93,6 +82,6 @@ export default async function FavoritesPage() {
           ))}
         </div>
       )}
-    </div>
+    </>
   )
 }

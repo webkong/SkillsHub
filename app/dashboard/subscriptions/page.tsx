@@ -1,7 +1,6 @@
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { redirect } from "next/navigation"
-import Link from "next/link"
 import { SubscriptionsClient } from "./subscriptions-client"
 
 export const dynamic = "force-dynamic"
@@ -38,21 +37,12 @@ export default async function SubscriptionsPage() {
   }))
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <>
       <h1 className="font-mono text-sm text-muted-foreground mb-6">
         {"// ─── 我的订阅 ─────────────────────────────────"}
       </h1>
 
-      <div className="mb-4">
-        <Link
-          href="/dashboard"
-          className="font-mono text-xs text-muted-foreground hover:text-primary transition-colors"
-        >
-          ← 返回个人中心
-        </Link>
-      </div>
-
       <SubscriptionsClient subscriptions={subscriptions} />
-    </div>
+    </>
   )
 }

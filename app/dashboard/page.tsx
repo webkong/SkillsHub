@@ -12,9 +12,10 @@ export default async function DashboardPage() {
 
   const userId = session.user.id
 
-  const [favoriteCount, publishedCount, recentFavorites] = await Promise.all([
+  const [favoriteCount, publishedCount, subscriptionCount, recentFavorites] = await Promise.all([
     prisma.favorite.count({ where: { userId } }),
     prisma.skill.count({ where: { authorId: userId } }),
+    prisma.subscription.count({ where: { userId } }),
     prisma.favorite.findMany({
       where: { userId },
       include: {
@@ -37,7 +38,7 @@ export default async function DashboardPage() {
   const userRole = (session.user as unknown as { role: string }).role ?? "USER"
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="space-y-8">
       <TerminalWindow title="dashboard">
         <div className="space-y-1">
           <p className="text-primary">$ whoami</p>
@@ -48,28 +49,8 @@ export default async function DashboardPage() {
         </div>
       </TerminalWindow>
 
-      {/* ADMIN 管理入口 */}
-      {userRole === "ADMIN" && (
-        <section className="mt-8">
-          <h2 className="font-mono text-sm text-muted-foreground mb-4">
-            {"// ─── 管理功能 ─────────────────────────────────"}
-          </h2>
-          <div className="grid grid-cols-2 gap-4">
-            <Link
-              href="/dashboard/scrape"
-              className="rounded border border-primary/30 bg-card p-4 hover:border-primary/60 transition-colors"
-            >
-              <div className="font-mono text-sm text-primary">🕷 爬取管理</div>
-              <div className="font-mono text-xs text-muted-foreground mt-1">
-                从外部站点爬取 Skill 元数据
-              </div>
-            </Link>
-          </div>
-        </section>
-      )}
-
       {/* 概览统计 */}
-      <section className="mt-8">
+      <section>
         <h2 className="font-mono text-sm text-muted-foreground mb-4">
           {"// ─── 概览 ─────────────────────────────────────"}
         </h2>
@@ -81,19 +62,25 @@ export default async function DashboardPage() {
             <div className="font-mono text-2xl text-primary">{favoriteCount}</div>
             <div className="font-mono text-xs text-muted-foreground mt-1">⭐ 收藏</div>
           </Link>
-          <div className="rounded border border-border bg-card p-4">
+          <Link
+            href="/dashboard/skills"
+            className="rounded border border-border bg-card p-4 hover:border-primary/50 transition-colors"
+          >
             <div className="font-mono text-2xl text-accent">{publishedCount}</div>
             <div className="font-mono text-xs text-muted-foreground mt-1">📦 发布</div>
-          </div>
-          <div className="rounded border border-border bg-card p-4">
-            <div className="font-mono text-2xl text-secondary">—</div>
-            <div className="font-mono text-xs text-muted-foreground mt-1">⬇ 安装记录</div>
-          </div>
+          </Link>
+          <Link
+            href="/dashboard/subscriptions"
+            className="rounded border border-border bg-card p-4 hover:border-primary/50 transition-colors"
+          >
+            <div className="font-mono text-2xl text-secondary">{subscriptionCount}</div>
+            <div className="font-mono text-xs text-muted-foreground mt-1">🔔 订阅</div>
+          </Link>
         </div>
       </section>
 
       {/* 最近收藏 */}
-      <section className="mt-8">
+      <section>
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-mono text-sm text-muted-foreground">
             {"// ─── 最近收藏 ─────────────────────────────────"}

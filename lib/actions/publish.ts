@@ -8,6 +8,45 @@ import { performSecurityScan } from "@/lib/security";
 import { parseFrontmatterFields, parseAgentList, generateSlug } from "@/lib/skill-utils";
 import { revalidatePath } from "next/cache";
 
+/**
+ * 切换 Skill 发布状态（停止发布 / 重新发布）
+ */
+export async function toggleSkillPublish(
+  skillId: string
+): Promise<{ success?: boolean; error?: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { error: "请先登录" };
+  }
+
+  const role = (session.user as unknown as { role: string }).role ?? "USER";
+  if (role !== "DEVELOPER" && role !== "ADMIN") {
+    return { error: "需要 Developer 或 Admin 角色" };
+  }
+
+  const skill = await prisma.skill.findUnique({
+    where: { id: skillId },
+    select: { authorId: true, isPublished: true },
+  });
+
+  if (!skill) {
+    return { error: "Skill 不存在" };
+  }
+
+  if (skill.authorId !== session.user.id) {
+    return { error: "无权操作此 Skill" };
+  }
+
+  await prisma.skill.update({
+    where: { id: skillId },
+    data: { isPublished: !skill.isPublished },
+  });
+
+  revalidatePath("/dashboard/skills");
+  revalidatePath("/");
+  return { success: true };
+}
+
 interface PublishResult {
   success?: boolean;
   skillId?: string;

@@ -108,6 +108,12 @@ export const zh: Messages = {
     noFavorites: "还没有收藏任何 Skill",
     goDiscover: "去发现 →",
     noSubscriptions: "暂无订阅",
+    sidebarOverview: "概览",
+    sidebarFavorites: "收藏管理",
+    sidebarSubscriptions: "订阅管理",
+    sidebarSkills: "Skill 管理",
+    sidebarScrape: "爬取管理",
+    sidebarProfile: "用户设置",
   },
   favorite: {
     title: "我的收藏",
