@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { redis } from "@/lib/redis";
 import * as queue from "./queue";
+import { refreshSkillContent } from "./skill-content";
 
 const GITHUB_API = "https://api.github.com";
 const DELAY_MS = 800;
@@ -10,6 +11,7 @@ interface GitHubRepo {
   forks_count: number;
   description: string | null;
   topics: string[];
+  pushed_at: string | null;
 }
 
 class TokenPool {
@@ -78,10 +80,10 @@ export async function syncGitHubInfo(options?: {
   });
 
   const skills = await prisma.scrapedSkill.findMany({
-    where: { githubUrl: { not: null }, githubSyncedAt: null },
-    orderBy: { stars: "desc" },
+    where: { githubUrl: { not: null } },
+    orderBy: [{ githubSyncedAt: "asc" }, { stars: "desc" }],
     take: limit || undefined,
-    select: { id: true, githubUrl: true },
+    select: { id: true, githubUrl: true, githubSyncedAt: true },
   });
 
   // 初始化 Redis 进度
@@ -145,6 +147,16 @@ export async function syncGitHubInfo(options?: {
               githubSyncedAt: new Date(),
             },
           });
+
+          // 检查仓库是否有更新，有则刷新 SkillContent
+          const pushedAt = repoData.pushed_at ? new Date(repoData.pushed_at) : null;
+          const lastSynced = skill.githubSyncedAt;
+          const needContentRefresh = !lastSynced || (pushedAt && pushedAt > lastSynced);
+
+          if (needContentRefresh) {
+            await refreshSkillContent(skill.id, skill.githubUrl!, token);
+          }
+
           synced++;
         } else {
           await prisma.scrapedSkill.update({

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 const GITHUB_API = "https://api.github.com";
 const RAW_BASE = "https://raw.githubusercontent.com";
 const STALE_MS = 7 * 24 * 60 * 60 * 1000;
+const EMPTY_RETRY_MS = 1 * 60 * 60 * 1000; // 空结果 1 小时后重试
 
 interface FileNode {
   name: string;
@@ -44,23 +45,22 @@ function parseGithubUrl(url: string): ParsedGithubUrl | null {
   return { owner, repo, subPath };
 }
 
-async function fetchFileTree(owner: string, repo: string, subPath: string): Promise<FileNode[]> {
+async function fetchFileTree(owner: string, repo: string, subPath: string, token?: string): Promise<FileNode[]> {
   const contentsPath = subPath
     ? `${GITHUB_API}/repos/${owner}/${repo}/contents/${subPath}`
     : `${GITHUB_API}/repos/${owner}/${repo}/contents`;
 
-  const res = await fetch(contentsPath, {
-    headers: { "User-Agent": "SkillsHub", Accept: "application/vnd.github.v3+json" },
-  });
+  const headers: Record<string, string> = { "User-Agent": "SkillsHub", Accept: "application/vnd.github.v3+json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(contentsPath, { headers });
   if (!res.ok) return [];
   const items: GithubContent[] = await res.json();
 
   const nodes: FileNode[] = [];
   for (const item of items) {
     if (item.type === "dir") {
-      const subRes = await fetch(`${GITHUB_API}/repos/${owner}/${repo}/contents/${item.path}`, {
-        headers: { "User-Agent": "SkillsHub", Accept: "application/vnd.github.v3+json" },
-      });
+      const subRes = await fetch(`${GITHUB_API}/repos/${owner}/${repo}/contents/${item.path}`, { headers });
       let children: FileNode[] = [];
       if (subRes.ok) {
         const subItems: GithubContent[] = await subRes.json();
@@ -97,10 +97,14 @@ export async function getSkillContent(scrapedSkillId: string, githubUrl: string 
   });
 
   if (cached && Date.now() - cached.fetchedAt.getTime() < STALE_MS) {
-    return {
-      skillMdContent: cached.skillMdContent,
-      fileTree: cached.fileTree as FileNode[] | null,
-    };
+    // 空结果用更短的重试间隔
+    const ttl = (!cached.skillMdContent && !cached.fileTree) ? EMPTY_RETRY_MS : STALE_MS;
+    if (Date.now() - cached.fetchedAt.getTime() < ttl) {
+      return {
+        skillMdContent: cached.skillMdContent,
+        fileTree: cached.fileTree as FileNode[] | null,
+      };
+    }
   }
 
   if (!githubUrl) {
@@ -135,5 +139,46 @@ export async function getSkillContent(scrapedSkillId: string, githubUrl: string 
     return { skillMdContent: skillMd, fileTree };
   } catch {
     return { skillMdContent: null, fileTree: null };
+  }
+}
+
+
+/**
+ * 强制刷新 SkillContent（供 github-sync 调用，带 token 避免 rate limit）
+ */
+export async function refreshSkillContent(
+  scrapedSkillId: string,
+  githubUrl: string,
+  token?: string
+): Promise<{ updated: boolean }> {
+  const parsed = parseGithubUrl(githubUrl);
+  if (!parsed) return { updated: false };
+
+  try {
+    const [fileTree, skillMd] = await Promise.all([
+      fetchFileTree(parsed.owner, parsed.repo, parsed.subPath, token),
+      fetchSkillMd(parsed.owner, parsed.repo, parsed.subPath),
+    ]);
+
+    // 只有拿到了内容才写入
+    if (!skillMd && fileTree.length === 0) return { updated: false };
+
+    await prisma.skillContent.upsert({
+      where: { scrapedSkillId },
+      update: {
+        skillMdContent: skillMd,
+        fileTree: fileTree.length > 0 ? JSON.parse(JSON.stringify(fileTree)) : undefined,
+        fetchedAt: new Date(),
+      },
+      create: {
+        scrapedSkillId,
+        skillMdContent: skillMd,
+        fileTree: fileTree.length > 0 ? JSON.parse(JSON.stringify(fileTree)) : undefined,
+      },
+    });
+
+    return { updated: true };
+  } catch {
+    return { updated: false };
   }
 }
