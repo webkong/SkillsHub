@@ -120,6 +120,11 @@ export async function applyDedupeResult(
       data.description = skill.description;
     }
     if (skill.githubUrl && !existing.githubUrl) data.githubUrl = skill.githubUrl;
+    // githubUrl：如果新值来自同源且不同于旧值，也更新（修正错误 URL）
+    if (skill.githubUrl && existing.githubUrl && skill.githubUrl !== existing.githubUrl
+        && existing.source === prismaSource) {
+      data.githubUrl = skill.githubUrl;
+    }
     // 版本更新：新版本号不同于旧版本号时更新
     if (skill.version && skill.version !== existing.version) data.version = skill.version;
     if (skill.author && !existing.author) data.author = skill.author;
@@ -132,20 +137,25 @@ export async function applyDedupeResult(
         data.categoryId = categoryId;
       }
     }
-    if (skill.stars > existing.stars) data.stars = skill.stars;
-    if (skill.downloads > existing.downloads) data.downloads = skill.downloads;
-    if (skill.ratingAvg > existing.ratingAvg) data.ratingAvg = skill.ratingAvg;
+    // 同源：直接用最新值覆盖；跨源：取大值
+    if (existing.source === prismaSource) {
+      if (skill.stars !== existing.stars) data.stars = skill.stars;
+      if (skill.downloads !== existing.downloads) data.downloads = skill.downloads;
+      if (skill.ratingAvg !== existing.ratingAvg) data.ratingAvg = skill.ratingAvg;
+    } else {
+      if (skill.stars > existing.stars) data.stars = skill.stars;
+      if (skill.downloads > existing.downloads) data.downloads = skill.downloads;
+      if (skill.ratingAvg > existing.ratingAvg) data.ratingAvg = skill.ratingAvg;
+    }
     if (skill.isComplete && !existing.isComplete) data.isComplete = true;
     if (rawDataId) data.rawDataId = rawDataId;
 
-    if (Object.keys(data).length > 0) {
-      const updated = await prisma.scrapedSkill.update({
-        where: { slug: skill.slug },
-        data,
-      });
-      return updated.id;
-    }
-    return existing.id;
+    // 始终执行 update，确保 updatedAt 刷新
+    const updated = await prisma.scrapedSkill.update({
+      where: { slug: skill.slug },
+      data,
+    });
+    return updated.id;
   }
 
   // skip

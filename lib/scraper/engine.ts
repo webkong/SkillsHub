@@ -39,9 +39,22 @@ async function processBatch(
 
   for (const raw of items) {
     try {
-      // 1. 存储原始数据
-      const rawRecord = await prisma.rawSkillData.create({
-        data: {
+      // 1. 存储原始数据（按 source+sourceUrl 去重，只保留最新）
+      const rawRecord = await prisma.rawSkillData.upsert({
+        where: {
+          source_sourceUrl: {
+            source: prismaSource,
+            sourceUrl: raw.sourceUrl,
+          },
+        },
+        update: {
+          jobId,
+          githubUrl: raw.githubUrl || null,
+          rawData: JSON.parse(JSON.stringify(raw)),
+          status: "pending",
+          errorReason: null,
+        },
+        create: {
           jobId,
           source: prismaSource,
           sourceUrl: raw.sourceUrl,

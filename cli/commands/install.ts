@@ -3,6 +3,7 @@ import * as path from "path"
 import { execSync } from "child_process"
 import { loadConfig, saveConfig } from "../config"
 import { getAgentDir, listAgentKeys, AGENT_MAP } from "../agents"
+import { fetchSkillInfo } from "../api"
 
 const API_BASE = "https://api.github.com"
 
@@ -15,12 +16,43 @@ interface RepoTarget {
 }
 
 /**
+ * 从完整的 GitHub URL 解析出 owner/repo/subPath
+ * 支持格式:
+ *   https://github.com/owner/repo
+ *   https://github.com/owner/repo/tree/main/path/to/skill
+ */
+function parseGithubUrl(url: string): RepoTarget | null {
+  const m = url.match(/github\.com\/([^/]+)\/([^/#?]+)/)
+  if (!m) return null
+  const owner = m[1]
+  const repo = m[2].replace(/\.git$/, "")
+  const treePath = url.match(/\/tree\/(?:main|master)\/(.+)$/)
+  const subPath = treePath ? treePath[1] : ""
+  return { owner, repo, subPath }
+}
+
+/**
  * Resolve author/skill to a GitHub repo target.
- * 1. Try as independent repo: github.com/{author}/{skill}
- * 2. Fallback to openclaw monorepo: github.com/openclaw/skills/skills/{author}/{skill}
+ * 1. Try SkillsHub API to get the actual githubUrl
+ * 2. Try as independent repo: github.com/{author}/{skill}
+ * 3. Fallback to openclaw monorepo: github.com/openclaw/skills/skills/{author}/{skill}
  */
 async function resolveRepoTarget(owner: string, slug: string): Promise<RepoTarget> {
-  // First try as independent repo
+  // First try SkillsHub API to get the real githubUrl
+  try {
+    const info = await fetchSkillInfo(`${owner}/${slug}`)
+    if (info.githubUrl) {
+      const parsed = parseGithubUrl(info.githubUrl)
+      if (parsed) {
+        console.log(`> Resolved via API: ${info.githubUrl}`)
+        return parsed
+      }
+    }
+  } catch {
+    // API unavailable, fall through to GitHub detection
+  }
+
+  // Try as independent repo
   const checkUrl = `${API_BASE}/repos/${owner}/${slug}`
   const res = await fetch(checkUrl, {
     headers: { "User-Agent": "skillshub-cli", Accept: "application/vnd.github.v3+json" },

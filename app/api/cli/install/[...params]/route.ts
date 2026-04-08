@@ -28,12 +28,35 @@ export async function GET(
   }
 
   const { params: segments } = await params
-  const [skillName, version] = segments
+
+  // 支持: /api/cli/install/author/slug[/version] 或 /api/cli/install/slug[/version]
+  let skillName: string
+  let version: string | undefined
+
+  if (segments.length >= 3) {
+    // author/slug/version
+    skillName = segments[1]
+    version = segments[2]
+  } else if (segments.length === 2) {
+    // 可能是 author/slug 或 slug/version
+    // 如果第二个 segment 像版本号（含数字或 "latest"），当作 slug/version
+    const isVersion = /^\d|^latest$/i.test(segments[1])
+    if (isVersion) {
+      skillName = segments[0]
+      version = segments[1]
+    } else {
+      // author/slug
+      skillName = segments[1]
+    }
+  } else {
+    skillName = segments[0]
+  }
 
   if (!skillName) {
     return NextResponse.json({ error: "缺少 skill 名称" }, { status: 400 })
   }
 
+  // 1. 先查用户发布的 Skill
   const skill = await prisma.skill.findUnique({
     where: { slug: skillName },
     include: {
@@ -45,27 +68,42 @@ export async function GET(
     },
   })
 
-  if (!skill || !skill.isPublished) {
+  if (skill && skill.isPublished && skill.versions[0]) {
+    const activeVersion = skill.versions[0]
+    await prisma.skill.update({
+      where: { id: skill.id },
+      data: { downloads: { increment: 1 } },
+    })
+    return NextResponse.json({
+      id: skill.id,
+      name: skill.name,
+      slug: skill.slug,
+      version: activeVersion.version,
+      content: activeVersion.content,
+      packageUrl: activeVersion.packageUrl,
+    })
+  }
+
+  // 2. 再查爬取的 ScrapedSkill
+  const scraped = await prisma.scrapedSkill.findUnique({
+    where: { slug: skillName },
+  })
+
+  if (!scraped || !scraped.isPublished) {
     return NextResponse.json({ error: `Skill "${skillName}" 未找到` }, { status: 404 })
   }
 
-  const activeVersion = skill.versions[0]
-  if (!activeVersion) {
-    return NextResponse.json({ error: "无可用版本" }, { status: 404 })
-  }
-
-  // 增加下载量
-  await prisma.skill.update({
-    where: { id: skill.id },
+  await prisma.scrapedSkill.update({
+    where: { id: scraped.id },
     data: { downloads: { increment: 1 } },
   })
 
   return NextResponse.json({
-    id: skill.id,
-    name: skill.name,
-    slug: skill.slug,
-    version: activeVersion.version,
-    content: activeVersion.content,
-    packageUrl: activeVersion.packageUrl,
+    id: scraped.id,
+    name: scraped.name,
+    slug: scraped.slug,
+    version: scraped.version || "latest",
+    author: scraped.author,
+    githubUrl: scraped.githubUrl,
   })
 }

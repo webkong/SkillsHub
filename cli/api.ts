@@ -8,8 +8,10 @@ export interface SkillInfo {
   name: string
   slug: string
   version: string
-  content: string
+  content?: string
   packageUrl?: string
+  author?: string
+  githubUrl?: string
 }
 
 export interface StackInfo {

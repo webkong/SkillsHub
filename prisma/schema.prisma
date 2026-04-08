@@ -329,6 +329,7 @@ model RawSkillData {
   @@index([jobId])
   @@index([source])
   @@index([status])
+  @@unique([source, sourceUrl])
 }
 
 // ─── 爬取 Skill 数据 ───────────────────────────────
