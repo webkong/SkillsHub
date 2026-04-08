@@ -1,11 +1,11 @@
 import { chromium, type Browser, type Page } from "playwright";
 import type { RawSkillItem, ScrapeAdapter, ScrapeProgress, ScrapeSource, ScrapeOptions } from "../types";
-import { acquire, resetBackoff, backoff } from "../rate-limiter";
+import { acquire } from "../rate-limiter";
 import { prisma } from "@/lib/db";
 
 const CONVEX_API = "https://wry-manatee-359.convex.cloud/api/query";
 const BASE_URL = "https://clawhub.ai/skills?sort=stars&dir=desc";
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 200;
 const MAX_RETRIES = 3;
 
 interface ConvexSkill {
@@ -96,8 +96,6 @@ export class ClawHubAdapter implements ScrapeAdapter {
     }
 
     while (hasMore) {
-      await acquire(this.source);
-
       try {
         const args: Record<string, unknown> = {
           dir: "desc",
@@ -124,7 +122,7 @@ export class ClawHubAdapter implements ScrapeAdapter {
         });
 
         if (res.status === 429) {
-          await backoff(this.source);
+          await new Promise((r) => setTimeout(r, 5000));
           continue;
         }
 
@@ -171,7 +169,6 @@ export class ClawHubAdapter implements ScrapeAdapter {
         hasMore = data.value.hasMore;
         cursor = data.value.nextCursor;
         retries = 0;
-        await resetBackoff(this.source);
       } catch {
         retries++;
         if (retries >= MAX_RETRIES) break;
