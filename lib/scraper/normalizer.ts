@@ -58,6 +58,7 @@ export function normalize(
     githubUrl,
     version: raw.version?.trim() || null,
     author: raw.author?.trim() || null,
+    authorAvatar: raw.authorAvatar?.trim() || null,
     categorySlug: raw.category?.trim().toLowerCase() || null,
     ratingAvg: starsToRating(raw.stars ?? 0),
     stars: raw.stars ?? 0,

@@ -359,6 +359,7 @@ model ScrapedSkill {
   githubForks     Int?
   githubTopics    String[]
   githubDescription String?
+  authorAvatar    String?
   githubSyncedAt  DateTime?
   tencentSyncedAt DateTime?
   createdAt       DateTime     @default(now())

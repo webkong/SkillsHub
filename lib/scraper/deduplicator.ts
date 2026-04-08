@@ -52,6 +52,11 @@ export async function deduplicate(
     return { action: "merge", reason: `新数据更完整 (${newCompleteness} > ${existingCompleteness})` };
   }
 
+  // 完整度相同但有可更新字段时也 merge（如版本号、下载量变化）
+  if (newCompleteness === existingCompleteness) {
+    return { action: "merge", reason: "完整度相同，尝试更新动态字段" };
+  }
+
   // 已有记录缺少分类而新数据有分类时，也 merge（补充分类信息）
   if (skill.categorySlug && existing.categoryId) {
     const existingCategory = await prisma.category.findUnique({
@@ -89,6 +94,7 @@ export async function applyDedupeResult(
         githubUrl: skill.githubUrl,
         version: skill.version,
         author: skill.author,
+        authorAvatar: skill.authorAvatar,
         categoryId,
         stars: skill.stars,
         downloads: skill.downloads,
@@ -114,9 +120,10 @@ export async function applyDedupeResult(
       data.description = skill.description;
     }
     if (skill.githubUrl && !existing.githubUrl) data.githubUrl = skill.githubUrl;
-    if (skill.version && !existing.version) data.version = skill.version;
+    // 版本更新：新版本号不同于旧版本号时更新
+    if (skill.version && skill.version !== existing.version) data.version = skill.version;
     if (skill.author && !existing.author) data.author = skill.author;
-    // 分类：只在已有记录是"未分类"时更新
+    if (skill.authorAvatar && !existing.authorAvatar) data.authorAvatar = skill.authorAvatar;
     if (categoryId) {
       const existingCat = existing.categoryId
         ? await prisma.category.findUnique({ where: { id: existing.categoryId }, select: { slug: true } })

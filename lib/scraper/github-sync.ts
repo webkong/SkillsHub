@@ -37,7 +37,7 @@ function extractOwnerRepo(url: string): { owner: string; repo: string } | null {
   return m ? { owner: m[1], repo: m[2] } : null;
 }
 
-async function fetchRepo(owner: string, repo: string, token: string): Promise<GitHubRepo | null> {
+async function fetchRepo(owner: string, repo: string, token: string): Promise<GitHubRepo | null | "not_found"> {
   try {
     const res = await fetch(`${GITHUB_API}/repos/${owner}/${repo}`, {
       headers: {
@@ -46,7 +46,7 @@ async function fetchRepo(owner: string, repo: string, token: string): Promise<Gi
         "User-Agent": "SkillsHub-Scraper",
       },
     });
-    if (res.status === 404) return null;
+    if (res.status === 404) return "not_found";
     if (res.status === 403 || res.status === 429) {
       const reset = res.headers.get("x-ratelimit-reset");
       if (reset) {
@@ -100,7 +100,7 @@ export async function syncGitHubInfo(options?: {
   let skipped = 0;
   let failed = 0;
   let processed = 0;
-  const repoCache = new Map<string, GitHubRepo | null>();
+  const repoCache = new Map<string, GitHubRepo | null | "not_found">();
   let stopped = false;
 
   try {
@@ -126,7 +126,7 @@ export async function syncGitHubInfo(options?: {
         }
 
         const cacheKey = `${parsed.owner}/${parsed.repo}`;
-        let repoData: GitHubRepo | null;
+        let repoData: GitHubRepo | null | "not_found";
 
         if (repoCache.has(cacheKey)) {
           repoData = repoCache.get(cacheKey)!;
@@ -136,7 +136,14 @@ export async function syncGitHubInfo(options?: {
           repoCache.set(cacheKey, repoData);
         }
 
-        if (repoData) {
+        if (repoData === "not_found") {
+          // 仓库不存在，清空错误的 githubUrl
+          await prisma.scrapedSkill.update({
+            where: { id: skill.id },
+            data: { githubUrl: null, githubSyncedAt: new Date() },
+          });
+          failed++;
+        } else if (repoData) {
           await prisma.scrapedSkill.update({
             where: { id: skill.id },
             data: {

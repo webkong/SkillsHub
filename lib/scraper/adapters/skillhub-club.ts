@@ -114,7 +114,6 @@ export class SkillHubClubAdapter implements ScrapeAdapter {
     let consecutiveEmpty = 0;
     let consecutiveErrors = 0;
 
-    // 复用同一个 tab
     const bp = await context.newPage();
 
     try {
@@ -126,7 +125,9 @@ export class SkillHubClubAdapter implements ScrapeAdapter {
 
       const items = await this.extractItems(bp, category);
       if (items.length > 0) {
-        onBatch(items);
+        // 批量补齐 githubUrl
+        const enriched = await this.enrichGithubUrls(items);
+        onBatch(enriched);
       } else {
         return;
       }
@@ -143,7 +144,8 @@ export class SkillHubClubAdapter implements ScrapeAdapter {
             consecutiveEmpty++;
             if (consecutiveEmpty >= 2) break;
           } else {
-            onBatch(pageItems);
+            const enriched = await this.enrichGithubUrls(pageItems);
+            onBatch(enriched);
             consecutiveEmpty = 0;
             consecutiveErrors = 0;
           }
@@ -158,6 +160,108 @@ export class SkillHubClubAdapter implements ScrapeAdapter {
       console.error(`[skillhub-club] ${category} error:`, err);
     } finally {
       await bp.close();
+    }
+  }
+
+  /**
+   * 批量从详情页提取 githubUrl 并验证
+   */
+  private async enrichGithubUrls(items: RawSkillItem[]): Promise<RawSkillItem[]> {
+    const results: RawSkillItem[] = [];
+
+    for (const item of items) {
+      if (this.stopped) { results.push(item); continue; }
+
+      const slug = item.sourceUrl.replace("https://www.skillhub.club/skills/", "");
+      if (!slug) { results.push(item); continue; }
+
+      try {
+        const githubUrl = await this.fetchGithubUrlFromDetail(slug);
+        results.push({ ...item, githubUrl: githubUrl || undefined });
+      } catch {
+        results.push(item);
+      }
+
+      // 避免请求过快
+      await new Promise((r) => setTimeout(r, 100));
+    }
+
+    return results;
+  }
+
+  /**
+   * 从 skillhub.club 详情页提取 GitHub 链接
+   */
+  private async fetchGithubUrlFromDetail(slug: string): Promise<string | null> {
+    try {
+      const res = await fetch(`https://www.skillhub.club/skills/${slug}`, {
+        headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36" },
+        redirect: "follow",
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) return null;
+      const html = await res.text();
+      const githubUrl = this.parseGithubLink(html);
+      if (!githubUrl) return null;
+
+      // 验证 URL 是否可访问
+      return await this.verifyGithubUrl(githubUrl) ? githubUrl : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * 从 HTML 中提取 GitHub 链接并标准化
+   */
+  private parseGithubLink(html: string): string | null {
+    const matches = html.match(/https:\/\/github\.com\/(?!keyuyuan\/)[^"'\s<>\\]+/gi);
+    if (!matches) return null;
+
+    for (const raw of matches) {
+      if (raw.includes("keyuyuan/")) continue;
+      if (raw.includes("/actions/")) continue;
+
+      const cleaned = raw.replace(/[)}\]\\]+$/, "");
+      const segments = cleaned.replace("https://github.com/", "").split("/");
+      if (segments.length < 2 || !segments[0] || !segments[1]) continue;
+
+      return this.normalizeGithubUrl(cleaned);
+    }
+    return null;
+  }
+
+  /**
+   * 标准化 GitHub URL（处理 # fragment → /tree/main/path）
+   */
+  private normalizeGithubUrl(raw: string): string {
+    const cleaned = raw.replace(/[)}\]\\]+$/, "");
+    const hashIdx = cleaned.indexOf("#");
+    if (hashIdx === -1) return cleaned;
+
+    const repoUrl = cleaned.slice(0, hashIdx);
+    const fragment = cleaned.slice(hashIdx + 1);
+    let subPath = fragment.replace(/~/g, "/").replace(/^\./, "");
+    if (!subPath) return repoUrl;
+    return `${repoUrl}/tree/main/${subPath}`;
+  }
+
+  /**
+   * 验证 GitHub URL 是否可访问（不消耗 API 配额）
+   */
+  private async verifyGithubUrl(url: string): Promise<boolean> {
+    try {
+      const m = url.match(/github\.com\/([^/]+)\/([^/#?]+)/);
+      if (!m) return false;
+      const checkUrl = `https://raw.githubusercontent.com/${m[1]}/${m[2]}/HEAD/`;
+      const res = await fetch(checkUrl, {
+        method: "HEAD",
+        redirect: "follow",
+        signal: AbortSignal.timeout(5000),
+      });
+      return res.status !== 404;
+    } catch {
+      return true;
     }
   }
 

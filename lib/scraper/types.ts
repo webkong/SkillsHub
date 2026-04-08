@@ -24,6 +24,7 @@ export interface RawSkillItem {
   name: string;
   description?: string;
   author?: string;
+  authorAvatar?: string;
   version?: string;
   stars?: number;
   downloads?: number;
@@ -45,6 +46,7 @@ export interface NormalizedSkill {
   githubUrl: string | null;
   version: string | null;
   author: string | null;
+  authorAvatar: string | null;
   categorySlug: string | null;
   ratingAvg: number;
   stars: number;

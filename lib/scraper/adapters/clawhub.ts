@@ -24,6 +24,7 @@ interface ConvexSkill {
   owner?: {
     handle?: string;
     displayName?: string;
+    image?: string;
   };
   ownerHandle?: string;
   latestVersion?: {
@@ -268,7 +269,7 @@ export class ClawHubAdapter implements ScrapeAdapter {
           description: desc,
           author: authorLine || `@${authorSlug}`,
           version,
-          githubUrl: `https://github.com/${authorSlug}/${skillSlug}`,
+          githubUrl: `https://github.com/openclaw/skills/tree/main/skills/${authorSlug}/${skillSlug}`,
           sourceUrl: `https://clawhub.ai${href}`,
         });
       });
@@ -283,16 +284,18 @@ export class ClawHubAdapter implements ScrapeAdapter {
 
     const ownerHandle = entry.ownerHandle || entry.owner?.handle || "";
     const name = skill.displayName || skill.slug;
+    const authorAvatar = entry.owner?.image || undefined;
 
     return {
       name,
       description: skill.summary || undefined,
       author: ownerHandle ? `@${ownerHandle}` : undefined,
+      authorAvatar,
       version: entry.latestVersion?.version || undefined,
       stars: skill.stats?.stars || 0,
       downloads: skill.stats?.installsAllTime || skill.stats?.downloads || 0,
       githubUrl: ownerHandle && skill.slug
-        ? `https://github.com/${ownerHandle}/${skill.slug}`
+        ? `https://github.com/openclaw/skills/tree/main/skills/${ownerHandle}/${skill.slug}`
         : undefined,
       sourceUrl: ownerHandle
         ? `https://clawhub.ai/${ownerHandle}/${skill.slug}`

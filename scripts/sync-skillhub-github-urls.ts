@@ -74,9 +74,35 @@ async function fetchGithubUrl(skillhubSlug: string): Promise<string | null> {
     clearTimeout(timeout)
     if (!res.ok) return null
     const html = await res.text()
-    return parseGithubLink(html)
+    const githubUrl = parseGithubLink(html)
+    if (!githubUrl) return null
+
+    // 验证 GitHub URL 是否可访问
+    const valid = await verifyGithubUrl(githubUrl)
+    return valid ? githubUrl : null
   } catch {
     return null
+  }
+}
+
+/**
+ * 验证 GitHub URL 是否可访问（HEAD 请求，不消耗 API 配额）
+ */
+async function verifyGithubUrl(url: string): Promise<boolean> {
+  try {
+    // 用 raw.githubusercontent.com 检测仓库是否存在（不消耗 API 配额）
+    const m = url.match(/github\.com\/([^/]+)\/([^/#?]+)/)
+    if (!m) return false
+    const checkUrl = `https://raw.githubusercontent.com/${m[1]}/${m[2]}/HEAD/`
+    const res = await fetch(checkUrl, {
+      method: "HEAD",
+      redirect: "follow",
+      signal: AbortSignal.timeout(5000),
+    })
+    // 404 = 仓库不存在，其他状态码（包括 403）认为存在
+    return res.status !== 404
+  } catch {
+    return true // 网络错误时不拦截，保留 URL
   }
 }
 
