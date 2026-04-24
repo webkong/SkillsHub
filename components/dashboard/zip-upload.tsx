@@ -12,7 +12,8 @@ interface ZipUploadProps {
 const MAX_SIZE = 50 * 1024 * 1024 // 50MB
 
 function validateFile(file: File): string | null {
-  if (!file.name.endsWith(".zip")) return "仅支持 .zip 格式"
+  if (!file.name.toLowerCase().endsWith(".zip")) return "仅支持 .zip 格式"
+  if (file.size <= 0) return "文件不能为空"
   if (file.size > MAX_SIZE) return "文件大小不能超过 50MB"
   return null
 }
@@ -58,8 +59,15 @@ export function ZipUpload({ skillId, versionId, currentPackageUrl, onUploadCompl
         onUploadComplete(data.url)
       } else {
         try {
-          const data = JSON.parse(xhr.responseText)
-          setError(data.error || "上传失败")
+          const data = JSON.parse(xhr.responseText) as {
+            error?: string
+            validationErrors?: { field: string; message: string }[]
+          }
+          const details = data.validationErrors
+            ?.slice(0, 3)
+            .map((err) => `[${err.field}] ${err.message}`)
+            .join("；")
+          setError(details ? `${data.error || "上传失败"}：${details}` : data.error || "上传失败")
         } catch {
           setError("上传失败")
         }

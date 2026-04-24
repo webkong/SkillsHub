@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/db"
-import { writeFile, mkdir } from "fs/promises"
-import path from "path"
+import { uploadSkillZipToGitHub } from "@/lib/github-storage"
+import { parseFrontmatterFields } from "@/lib/skill-utils"
+import { validateSkillZip } from "@/lib/skill-zip"
 
 const MAX_SIZE = 50 * 1024 * 1024 // 50MB
+
+export const runtime = "nodejs"
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,11 +33,14 @@ export async function POST(req: NextRequest) {
     }
 
     // 校验文件格式
-    if (!file.name.endsWith(".zip")) {
+    if (!file.name.toLowerCase().endsWith(".zip")) {
       return NextResponse.json({ error: "仅支持 .zip 格式" }, { status: 400 })
     }
 
     // 校验文件大小
+    if (file.size <= 0) {
+      return NextResponse.json({ error: "文件不能为空" }, { status: 400 })
+    }
     if (file.size > MAX_SIZE) {
       return NextResponse.json({ error: "文件大小不能超过 50MB" }, { status: 400 })
     }
@@ -42,7 +48,7 @@ export async function POST(req: NextRequest) {
     // 校验 Skill 归属
     const skill = await prisma.skill.findUnique({
       where: { id: skillId },
-      select: { authorId: true },
+      select: { authorId: true, slug: true, name: true },
     })
     if (!skill || skill.authorId !== session.user.id) {
       return NextResponse.json({ error: "Skill 不存在或无权操作" }, { status: 403 })
@@ -51,24 +57,48 @@ export async function POST(req: NextRequest) {
     // 校验版本存在
     const version = await prisma.skillVersion.findUnique({
       where: { id: versionId },
-      select: { skillId: true },
+      select: { skillId: true, version: true },
     })
     if (!version || version.skillId !== skillId) {
       return NextResponse.json({ error: "版本不存在" }, { status: 404 })
     }
 
-    // 存储文件
-    const uploadDir = path.join(process.cwd(), "public", "uploads")
-    await mkdir(uploadDir, { recursive: true })
+    const buffer = Buffer.from(await file.arrayBuffer())
+    const zipValidation = validateSkillZip(buffer)
+    if (!zipValidation.valid || !zipValidation.skillMdContent) {
+      return NextResponse.json(
+        {
+          error: "Skill zip 校验失败",
+          validationErrors: zipValidation.errors,
+        },
+        { status: 400 }
+      )
+    }
+
+    const fields = parseFrontmatterFields(zipValidation.skillMdContent)
+    if (fields.name !== skill.name) {
+      return NextResponse.json(
+        { error: `SKILL.md 中的 name (${fields.name}) 必须与当前 Skill (${skill.name}) 一致` },
+        { status: 400 }
+      )
+    }
+    if (fields.version !== version.version) {
+      return NextResponse.json(
+        { error: `SKILL.md 中的 version (${fields.version}) 必须与当前版本 (${version.version}) 一致` },
+        { status: 400 }
+      )
+    }
 
     const timestamp = Date.now()
-    const fileName = `${skillId}_${versionId}_${timestamp}.zip`
-    const filePath = path.join(uploadDir, fileName)
+    const fileName = `${skill.slug}-${version.version}-${timestamp}.zip`
+    const uploaded = await uploadSkillZipToGitHub({
+      skillSlug: skill.slug,
+      version: version.version,
+      fileName,
+      content: buffer,
+    })
 
-    const buffer = Buffer.from(await file.arrayBuffer())
-    await writeFile(filePath, buffer)
-
-    const url = `/uploads/${fileName}`
+    const url = uploaded.downloadUrl
 
     // 更新 SkillVersion.packageUrl
     await prisma.skillVersion.update({
@@ -76,9 +106,15 @@ export async function POST(req: NextRequest) {
       data: { packageUrl: url },
     })
 
-    return NextResponse.json({ url })
+    return NextResponse.json({
+      url,
+      githubUrl: uploaded.htmlUrl,
+      path: uploaded.path,
+      skillMdPath: zipValidation.skillMdPath,
+    })
   } catch (error) {
     console.error("上传失败:", error)
-    return NextResponse.json({ error: "上传失败，请重试" }, { status: 500 })
+    const message = error instanceof Error ? error.message : "上传失败，请重试"
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
