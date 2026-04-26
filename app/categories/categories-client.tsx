@@ -94,7 +94,7 @@ export function CategoriesClient({ categories, skills, total, currentSort, curre
       </div>
 
       {/* 排序 + 技能列表 */}
-      <div className="max-w-4xl">
+      <div className="max-w-6xl">
         <div className="flex items-center gap-2 mb-4 font-mono text-xs">
           <span className="text-muted-foreground">{t.category.sort}</span>
           {sortOptions.map((opt) => (
