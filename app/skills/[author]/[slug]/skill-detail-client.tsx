@@ -64,9 +64,17 @@ interface DetailProps {
   cliBinary: string;
 }
 
-function installApiUrl(appBaseUrl: string, author: string, slug: string, agentKeys?: string): string {
+function installApiUrl(
+  appBaseUrl: string,
+  author: string,
+  slug: string,
+  options: { agentKeys?: string; format?: "json" | "sh" } = {}
+): string {
   const path = `/api/skills/install/${encodeURIComponent(author)}/${encodeURIComponent(slug)}`;
-  const query = agentKeys ? `?agent=${encodeURIComponent(agentKeys)}` : "";
+  const params = new URLSearchParams();
+  if (options.agentKeys) params.set("agent", options.agentKeys);
+  if (options.format) params.set("format", options.format);
+  const query = params.toString() ? `?${params.toString()}` : "";
   return appBaseUrl ? `${appBaseUrl.replace(/\/+$/, "")}${path}${query}` : `${path}${query}`;
 }
 
@@ -291,7 +299,7 @@ function InstallModal({
 
   const agentKeys = Array.from(selected).join(",");
   const cliSkillCmd = `${cliBinary} add ${author}/${slug}${agentKeys ? ` --agent ${agentKeys}` : ""}`;
-  const curlCmd = `curl -s '${installApiUrl(appBaseUrl, author, slug, agentKeys)}'`;
+  const curlCmd = `curl -fsSL '${installApiUrl(appBaseUrl, author, slug, { agentKeys, format: "sh" })}' | sh`;
   const installCmd = hasCli ? cliSkillCmd : curlCmd;
 
   const handleCopy = async () => {
@@ -505,7 +513,7 @@ function InstallCard({
 }) {
   const [copied, setCopied] = useState(false);
   const { t } = useI18n();
-  const cmd = hasCli ? `${cliBinary} add ${author}/${slug}` : `curl -s '${installApiUrl(appBaseUrl, author, slug)}'`;
+  const cmd = hasCli ? `${cliBinary} add ${author}/${slug}` : `curl -fsSL '${installApiUrl(appBaseUrl, author, slug, { format: "sh" })}' | sh`;
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(cmd);
