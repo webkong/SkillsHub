@@ -25,6 +25,8 @@
     "db:seed": "tsx prisma/seed.ts && tsx prisma/seed-agents.ts",
     "db:studio": "prisma studio",
     "docker:up": "docker compose up -d --build",
+    "docker:up:external": "docker compose -f docker-compose.external.yml up -d --build",
+    "docker:up:s3": "docker compose --profile s3 up -d --build",
     "docker:logs": "docker compose logs -f app",
     "docker:down": "docker compose down"
   },

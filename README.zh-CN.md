@@ -55,18 +55,19 @@ NEXTAUTH_SECRET=replace-with-a-random-secret
 NEXTAUTH_URL=http://localhost:3000
 ```
 
-启动完整服务：
+启动 standalone 服务：
 
 ```bash
 docker compose up -d --build
 ```
 
-Compose 会自动：
+默认 Compose 会构建一个 `standalone` 应用镜像。`DATABASE_URL` 和 `REDIS_URL` 为空、`localhost` 或 `127.0.0.1` 时，容器会自动启动内置 PostgreSQL + pgvector 和 Redis，数据持久化到 `appdata` volume，并在启动应用前执行 Prisma 初始化。
 
-1. 启动带 pgvector 的 PostgreSQL。
-2. 启动 Redis。
-3. 运行一次性 `migrate` 服务，执行 `prisma db push` 和 seed。
-4. 数据库准备好后启动 Next.js 应用。
+如果使用外部 PostgreSQL/Redis，设置外部 `DATABASE_URL` 和 `REDIS_URL`，再使用轻量外部 compose 文件：
+
+```bash
+docker compose -f docker-compose.external.yml up -d --build
+```
 
 打开 [http://localhost:3000](http://localhost:3000)。
 
@@ -75,7 +76,6 @@ Compose 会自动：
 ```bash
 docker compose ps
 docker compose logs -f app
-docker compose logs migrate
 docker compose down
 ```
 

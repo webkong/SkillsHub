@@ -127,29 +127,33 @@ NEXTAUTH_SECRET=replace-with-a-long-random-secret
 
 For production, also set real database passwords and zip storage credentials.
 
-Start the full stack:
+Start the default standalone stack:
 
 ```bash
 docker compose up -d --build
+```
+
+The default stack builds the `standalone` Docker target. It contains the Next.js app, PostgreSQL with pgvector, and Redis in one image. At runtime:
+
+- If `DATABASE_URL` is empty, `localhost`, or `127.0.0.1`, the container starts its internal PostgreSQL and rewrites `DATABASE_URL` to the internal service.
+- If `REDIS_URL` is empty, `localhost`, or `127.0.0.1`, the container starts its internal Redis and rewrites `REDIS_URL` to the internal service.
+- If either variable points to an external host, the internal service is skipped.
+- `RUN_DB_MIGRATIONS=true` runs `prisma db push` and seed before starting the app.
+
+To use external PostgreSQL and Redis with a lighter app image:
+
+```bash
+docker compose -f docker-compose.external.yml up -d --build
 ```
 
 Compose services:
 
 | Service | Purpose |
 | --- | --- |
-| `postgres` | PostgreSQL 16 with pgvector |
-| `redis` | Redis cache and rate-limit store |
-| `migrate` | One-shot Prisma schema initialization and seed job |
-| `app` | Next.js standalone production server |
-| `minio` | Optional S3-compatible storage service |
+| `app` | Standalone image with app + optional internal PostgreSQL/Redis |
+| `migrate` | External compose only: one-shot Prisma initialization job |
+| `minio` | Optional S3-compatible storage service, enabled with `--profile s3` |
 | `nginx` | Optional reverse proxy scaffold |
-
-Startup order:
-
-1. `postgres` starts and passes `pg_isready`.
-2. `redis` starts and passes `redis-cli ping`.
-3. `migrate` runs `prisma db push` and seed scripts.
-4. `app` starts after `migrate` exits successfully.
 
 Check status:
 

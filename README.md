@@ -55,18 +55,19 @@ NEXTAUTH_SECRET=replace-with-a-random-secret
 NEXTAUTH_URL=http://localhost:3000
 ```
 
-Then start the full stack:
+Then start the standalone stack:
 
 ```bash
 docker compose up -d --build
 ```
 
-The Compose stack will:
+The default Compose stack builds one `standalone` app image. If `DATABASE_URL` and `REDIS_URL` are empty, `localhost`, or `127.0.0.1`, the container starts internal PostgreSQL with pgvector and Redis automatically, persists them in the `appdata` volume, runs Prisma initialization, and then starts Next.js.
 
-1. Start PostgreSQL with pgvector.
-2. Start Redis.
-3. Run a one-shot `migrate` service that executes `prisma db push` and seed scripts.
-4. Start the Next.js app after the database is ready.
+To use external PostgreSQL/Redis instead, set external `DATABASE_URL` and `REDIS_URL`, then use the lightweight external compose file:
+
+```bash
+docker compose -f docker-compose.external.yml up -d --build
+```
 
 Open [http://localhost:3000](http://localhost:3000).
 
@@ -75,7 +76,6 @@ Useful Docker commands:
 ```bash
 docker compose ps
 docker compose logs -f app
-docker compose logs migrate
 docker compose down
 ```
 

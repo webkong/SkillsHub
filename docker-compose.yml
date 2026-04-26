@@ -2,20 +2,12 @@ services:
   app:
     build:
       context: .
-      target: runner
+      target: standalone
     ports:
       - "3000:3000"
     env_file: .env
-    environment:
-      DATABASE_URL: postgresql://${DB_USER:-skillshub}:${DB_PASSWORD:-skillshub123}@postgres:5432/skillshub
-      REDIS_URL: redis://redis:6379
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
+    volumes:
+      - appdata:/data
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 30s
@@ -24,50 +16,9 @@ services:
       start_period: 30s
     restart: unless-stopped
 
-  migrate:
-    build:
-      context: .
-      target: migrator
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql://${DB_USER:-skillshub}:${DB_PASSWORD:-skillshub123}@postgres:5432/skillshub
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: "no"
-
-  postgres:
-    image: pgvector/pgvector:pg16
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    environment:
-      POSTGRES_DB: skillshub
-      POSTGRES_USER: ${DB_USER:-skillshub}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-skillshub123}
-    ports:
-      - "5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-skillshub} -d skillshub"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    restart: unless-stopped
-
-  redis:
-    image: redis:7-alpine
-    volumes:
-      - redisdata:/data
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    restart: unless-stopped
-
   minio:
     image: minio/minio:latest
+    profiles: ["s3"]
     command: server /data --console-address ":9001"
     volumes:
       - miniodata:/data
@@ -81,6 +32,7 @@ services:
 
   minio-init:
     image: minio/mc:latest
+    profiles: ["s3"]
     depends_on:
       - minio
     entrypoint: ["/bin/sh", "-c"]
@@ -102,6 +54,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  pgdata:
-  redisdata:
+  appdata:
   miniodata:

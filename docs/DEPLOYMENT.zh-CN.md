@@ -125,29 +125,33 @@ NEXTAUTH_SECRET=replace-with-a-long-random-secret
 
 生产环境还应设置真实数据库密码和 zip 存储凭据。
 
-启动完整服务：
+启动默认 standalone 服务：
 
 ```bash
 docker compose up -d --build
+```
+
+默认 stack 构建 `standalone` Docker target。这个镜像包含 Next.js 应用、PostgreSQL + pgvector 和 Redis。运行时逻辑：
+
+- `DATABASE_URL` 为空、`localhost` 或 `127.0.0.1` 时，容器启动内置 PostgreSQL，并把 `DATABASE_URL` 指向内部服务。
+- `REDIS_URL` 为空、`localhost` 或 `127.0.0.1` 时，容器启动内置 Redis，并把 `REDIS_URL` 指向内部服务。
+- 如果变量指向外部主机，对应的内置服务不会启动。
+- `RUN_DB_MIGRATIONS=true` 会在启动应用前执行 `prisma db push` 和 seed。
+
+如果使用外部 PostgreSQL 和 Redis，可以使用更轻量的应用镜像：
+
+```bash
+docker compose -f docker-compose.external.yml up -d --build
 ```
 
 服务说明：
 
 | 服务 | 用途 |
 | --- | --- |
-| `postgres` | PostgreSQL 16 + pgvector |
-| `redis` | Redis 缓存和限流 |
-| `migrate` | 一次性 Prisma schema 初始化和 seed |
-| `app` | Next.js standalone 生产服务 |
-| `minio` | 可选 S3 兼容存储 |
+| `app` | standalone 镜像，包含应用和可选内置 PostgreSQL/Redis |
+| `migrate` | 仅外部 compose 使用：一次性 Prisma 初始化任务 |
+| `minio` | 可选 S3 兼容存储，使用 `--profile s3` 启用 |
 | `nginx` | 可选反向代理骨架 |
-
-启动顺序：
-
-1. `postgres` 启动并通过 `pg_isready`。
-2. `redis` 启动并通过 `redis-cli ping`。
-3. `migrate` 执行 `prisma db push` 和 seed。
-4. `migrate` 成功后启动 `app`。
 
 查看状态：
 
