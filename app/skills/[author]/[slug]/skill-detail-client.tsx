@@ -122,8 +122,8 @@ export function SkillDetailClient({ skill, skillMdContent, fileTree, appBaseUrl,
         </div>
       </TerminalWindow>
 
-      <div className='grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-8 mt-8'>
-        <div className='space-y-8'>
+      <div className='grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-8 mt-8'>
+        <div className='min-w-0 space-y-8'>
           {/* 安装命令 */}
           <InstallCard
             author={authorName}
@@ -171,7 +171,7 @@ export function SkillDetailClient({ skill, skillMdContent, fileTree, appBaseUrl,
           {skillMdContent && <SkillMdViewer content={skillMdContent} />}
         </div>
 
-        <div className='space-y-4'>
+        <div className='min-w-0 space-y-4'>
           {/* 一键安装按钮 */}
           <button
             onClick={() => setShowInstall(true)}
@@ -522,7 +522,7 @@ function InstallCard({
   };
 
   return (
-    <div className='rounded border border-primary/30 bg-primary/5 overflow-hidden'>
+    <div className='min-w-0 rounded border border-primary/30 bg-primary/5 overflow-hidden'>
       <button onClick={handleCopy} className='w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-primary/10 transition-colors group'>
         {/* <Download className="h-4 w-4 text-primary shrink-0" /> */}
         <code className='flex-1 min-w-0 overflow-x-auto whitespace-nowrap font-mono text-sm text-foreground/90'>
