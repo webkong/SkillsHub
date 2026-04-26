@@ -9,6 +9,14 @@ const RATE_LIMIT_MAX = 30 // 每 IP 每分钟最多 30 次
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
+function parseAgentKeys(req: NextRequest): string[] {
+  const value = req.nextUrl.searchParams.get("agent") || req.nextUrl.searchParams.get("agents") || ""
+  return value
+    .split(",")
+    .map((key) => key.trim())
+    .filter(Boolean)
+}
+
 async function checkRateLimit(ip: string): Promise<boolean> {
   const key = `ratelimit:cli:install:${ip}`
   try {
@@ -32,6 +40,7 @@ export async function GET(
   }
 
   const { params: segments } = await params
+  const selectedAgents = parseAgentKeys(_request)
 
   // 支持: /api/cli/install/author/slug[/version] 或 /api/cli/install/slug[/version]
   let skillName: string
@@ -90,9 +99,11 @@ export async function GET(
       packageUrl: activeVersion.packageUrl,
       downloadUrl: packageInfo?.downloadUrl,
       storageProvider: packageInfo?.provider,
+      selectedAgents,
       install: packageInfo?.downloadUrl
         ? {
             curl: `curl -L '${packageInfo.downloadUrl}' -o '${skill.slug}-${activeVersion.version}.zip'`,
+            agents: selectedAgents,
           }
         : undefined,
     })
@@ -136,5 +147,6 @@ export async function GET(
     version: scraped.version || "latest",
     author: scraped.author,
     githubUrl: scraped.githubUrl,
+    selectedAgents,
   })
 }

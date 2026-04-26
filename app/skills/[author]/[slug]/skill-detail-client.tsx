@@ -64,9 +64,10 @@ interface DetailProps {
   cliBinary: string;
 }
 
-function installApiUrl(appBaseUrl: string, author: string, slug: string): string {
+function installApiUrl(appBaseUrl: string, author: string, slug: string, agentKeys?: string): string {
   const path = `/api/skills/install/${encodeURIComponent(author)}/${encodeURIComponent(slug)}`;
-  return appBaseUrl ? `${appBaseUrl.replace(/\/+$/, "")}${path}` : path;
+  const query = agentKeys ? `?agent=${encodeURIComponent(agentKeys)}` : "";
+  return appBaseUrl ? `${appBaseUrl.replace(/\/+$/, "")}${path}${query}` : `${path}${query}`;
 }
 
 export function SkillDetailClient({ skill, skillMdContent, fileTree, appBaseUrl, cliInstallCommand, cliBinary }: DetailProps) {
@@ -290,7 +291,7 @@ function InstallModal({
 
   const agentKeys = Array.from(selected).join(",");
   const cliSkillCmd = `${cliBinary} add ${author}/${slug}${agentKeys ? ` --agent ${agentKeys}` : ""}`;
-  const curlCmd = `curl -s '${installApiUrl(appBaseUrl, author, slug)}'`;
+  const curlCmd = `curl -s '${installApiUrl(appBaseUrl, author, slug, agentKeys)}'`;
   const installCmd = hasCli ? cliSkillCmd : curlCmd;
 
   const handleCopy = async () => {
@@ -315,14 +316,14 @@ function InstallModal({
           {hasCli ? (
             <div className='rounded border border-border bg-muted/30 p-3'>
               <div className='font-mono text-xs text-muted-foreground mb-1'>CLI</div>
-              <div className='font-mono text-xs text-foreground/80 truncate whitespace-nowrap'>
+              <div className='overflow-x-auto whitespace-nowrap font-mono text-xs text-foreground/80'>
                 <span className='text-primary'>$</span> {cliInstallCommand}
               </div>
             </div>
           ) : (
             <div className='rounded border border-border bg-muted/30 p-3'>
               <div className='font-mono text-xs text-muted-foreground mb-1'>curl</div>
-              <div className='font-mono text-xs text-foreground/80 truncate whitespace-nowrap'>
+              <div className='overflow-x-auto whitespace-nowrap font-mono text-xs text-foreground/80'>
                 <span className='text-primary'>$</span> {curlCmd}
               </div>
             </div>
@@ -359,7 +360,7 @@ function InstallModal({
                 {hasCli ? ` (${selected.size} Agent${selected.size > 1 ? "s" : ""})` : ""}
               </div>
               <div className='rounded border border-border bg-muted/30 p-3'>
-                <div className='font-mono text-xs text-foreground/80 truncate whitespace-nowrap'>
+                <div className='overflow-x-auto whitespace-nowrap font-mono text-xs text-foreground/80'>
                   <span className='text-primary'>$</span> {installCmd}
                 </div>
               </div>
@@ -516,7 +517,7 @@ function InstallCard({
     <div className='rounded border border-primary/30 bg-primary/5 overflow-hidden'>
       <button onClick={handleCopy} className='w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-primary/10 transition-colors group'>
         {/* <Download className="h-4 w-4 text-primary shrink-0" /> */}
-        <code className='flex-1 min-w-0 font-mono text-sm text-foreground/90 truncate whitespace-nowrap'>
+        <code className='flex-1 min-w-0 overflow-x-auto whitespace-nowrap font-mono text-sm text-foreground/90'>
           <span className='text-primary'>$</span> {cmd}
         </code>
         <span className='shrink-0 flex items-center gap-1 rounded border border-primary/50 bg-primary/10 px-2 py-1 font-mono text-xs text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors'>
