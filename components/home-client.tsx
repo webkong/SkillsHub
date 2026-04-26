@@ -92,8 +92,18 @@ export function HomeClient({ categories, featuredSkills, hotSkills, stacks }: Ho
           </div>
         </div>
       </section>
-      <section className="px-4 pb-10 max-w-2xl mx-auto">
-        <SearchBar onSearch={(q) => { window.location.href = `/search?q=${encodeURIComponent(q)}` }} />
+      <section className="px-4 pb-10 max-w-4xl mx-auto">
+        <div className="flex flex-col sm:flex-row items-stretch gap-3">
+          <div className="flex-1 min-w-0">
+            <SearchBar onSearch={(q) => { window.location.href = `/search?q=${encodeURIComponent(q)}` }} />
+          </div>
+          <a
+            href="/dashboard/skills/new"
+            className="inline-flex h-11 items-center justify-center rounded border border-primary bg-primary/10 px-4 font-mono text-sm text-primary transition-colors hover:bg-primary/20 sm:w-auto"
+          >
+            发布 Skill
+          </a>
+        </div>
       </section>
       <div className="max-w-6xl mx-auto px-4 space-y-14 pb-20">
 

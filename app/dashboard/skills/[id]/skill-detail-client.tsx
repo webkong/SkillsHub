@@ -23,6 +23,11 @@ interface SkillDetailClientProps {
   isPublished: boolean
 }
 
+function packageDownloadHref(packageUrl: string): string {
+  if (/^https?:\/\//i.test(packageUrl)) return packageUrl
+  return `/api/packages/download?url=${encodeURIComponent(packageUrl)}`
+}
+
 export function SkillDetailClient({
   skillId,
   skillName,
@@ -288,7 +293,7 @@ export function SkillDetailClient({
                     </span>
                     {v.packageUrl && (
                       <a
-                        href={v.packageUrl}
+                        href={packageDownloadHref(v.packageUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="font-mono text-xs text-primary hover:underline"

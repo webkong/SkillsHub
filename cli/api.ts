@@ -10,6 +10,8 @@ export interface SkillInfo {
   version: string
   content?: string
   packageUrl?: string
+  downloadUrl?: string
+  storageProvider?: string
   author?: string
   githubUrl?: string
 }

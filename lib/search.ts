@@ -4,7 +4,13 @@ import { prisma } from "./db";
 import { redis } from "./redis";
 import { CACHE_TTL } from "./constants";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+let openai: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI | null {
+  if (!process.env.OPENAI_API_KEY) return null;
+  openai ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  return openai;
+}
 
 /**
  * 调用 OpenAI Embeddings API 生成 1536 维向量
@@ -13,10 +19,11 @@ const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 export async function generateEmbedding(
   text: string
 ): Promise<number[] | null> {
-  if (!process.env.OPENAI_API_KEY) return null;
+  const client = getOpenAIClient();
+  if (!client) return null;
 
   try {
-    const response = await openai.embeddings.create({
+    const response = await client.embeddings.create({
       model: "text-embedding-ada-002",
       input: text,
     });

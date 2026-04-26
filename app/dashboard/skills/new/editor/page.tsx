@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useMemo, useTransition } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import dynamic from "next/dynamic"
 import { validateSkillMd } from "@/lib/validators"
 import type { ValidationError } from "@/lib/validators"
@@ -215,9 +216,28 @@ export default function SkillEditorPage() {
     <div className="flex flex-col h-[calc(100vh-3.5rem-3rem)]">
       {/* 顶部标题 */}
       <div className="flex items-center justify-between border-b border-border px-4 py-2 bg-card">
-        <h1 className="font-mono text-sm text-muted-foreground">
-          {"// ─── SKILL.md 在线编辑器 ─────────────────"}
-        </h1>
+        <div className="flex items-center gap-4">
+          <Link
+            href="/dashboard/skills"
+            className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            ← 返回 Skill 管理
+          </Link>
+          <h1 className="font-mono text-sm text-muted-foreground">
+            {"// ─── SKILL.md 在线编辑器 ─────────────────"}
+          </h1>
+        </div>
+        <div className="flex gap-1 rounded border border-border bg-background p-1 font-mono text-xs">
+          <Link
+            href="/dashboard/skills/new"
+            className="rounded px-3 py-1 text-muted-foreground hover:text-foreground transition-colors"
+          >
+            zip 包模式
+          </Link>
+          <span className="rounded bg-primary/10 px-3 py-1 text-primary">
+            Monaco 编辑器模式
+          </span>
+        </div>
       </div>
 
       {/* 主体：左右分栏 */}

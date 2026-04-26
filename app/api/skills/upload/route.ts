@@ -1,0 +1,98 @@
+import { NextRequest, NextResponse } from "next/server"
+import { prisma } from "@/lib/db"
+import { uploadSkillPackage } from "@/lib/skill-package-storage"
+import { publishSkill } from "@/lib/actions/publish"
+import { parseFrontmatterFields, generateSlug } from "@/lib/skill-utils"
+import { validateSkillZip } from "@/lib/skill-zip"
+
+const MAX_SIZE = 50 * 1024 * 1024
+
+export const runtime = "nodejs"
+
+export async function POST(req: NextRequest) {
+  try {
+    const formData = await req.formData()
+    const file = formData.get("file") as File | null
+
+    if (!file) {
+      return NextResponse.json({ error: "缺少 zip 文件" }, { status: 400 })
+    }
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      return NextResponse.json({ error: "仅支持 .zip 格式" }, { status: 400 })
+    }
+    if (file.size <= 0) {
+      return NextResponse.json({ error: "文件不能为空" }, { status: 400 })
+    }
+    if (file.size > MAX_SIZE) {
+      return NextResponse.json({ error: "文件大小不能超过 50MB" }, { status: 400 })
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer())
+    const zipValidation = validateSkillZip(buffer)
+    if (!zipValidation.valid || !zipValidation.skillMdContent) {
+      return NextResponse.json(
+        {
+          error: "Skill zip 校验失败",
+          validationErrors: zipValidation.errors,
+        },
+        { status: 400 }
+      )
+    }
+
+    const fields = parseFrontmatterFields(zipValidation.skillMdContent)
+    const name = fields.name
+    const version = fields.version
+    const slug = generateSlug(name)
+
+    const publishResult = await publishSkill(zipValidation.skillMdContent)
+    if (publishResult.validationErrors) {
+      return NextResponse.json(
+        {
+          error: "SKILL.md 格式验证失败",
+          validationErrors: publishResult.validationErrors,
+        },
+        { status: 400 }
+      )
+    }
+    if (publishResult.error || !publishResult.skillId) {
+      return NextResponse.json({ error: publishResult.error || "发布失败" }, { status: 400 })
+    }
+
+    const activeVersion = await prisma.skillVersion.findFirst({
+      where: { skillId: publishResult.skillId, isActive: true },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, version: true },
+    })
+    if (!activeVersion) {
+      return NextResponse.json({ error: "Skill 已创建，但未找到可关联的版本" }, { status: 500 })
+    }
+
+    const timestamp = Date.now()
+    const uploaded = await uploadSkillPackage({
+      skillSlug: slug,
+      version: activeVersion.version || version,
+      fileName: `${slug}-${activeVersion.version || version}-${timestamp}.zip`,
+      content: buffer,
+    })
+
+    await prisma.skillVersion.update({
+      where: { id: activeVersion.id },
+      data: { packageUrl: uploaded.packageUrl },
+    })
+
+    return NextResponse.json({
+      success: true,
+      skillId: publishResult.skillId,
+      url: uploaded.downloadUrl,
+      packageUrl: uploaded.packageUrl,
+      storageProvider: uploaded.provider,
+      githubUrl: uploaded.htmlUrl,
+      path: uploaded.path,
+      skillMdPath: zipValidation.skillMdPath,
+    })
+  } catch (error) {
+    console.error("Skill zip 发布失败:", error)
+    const message = error instanceof Error ? error.message : "Skill zip 发布失败"
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
+}

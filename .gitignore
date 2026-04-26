@@ -33,3 +33,6 @@ backups/
 
 # Pipeline logs
 logs/
+
+# Local Kiro specs/steering files should not be published.
+.kiro/

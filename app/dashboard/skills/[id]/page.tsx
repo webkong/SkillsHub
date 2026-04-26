@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import { notFound } from "next/navigation"
 import { TerminalWindow } from "@/components/terminal/terminal-window"
@@ -64,6 +65,13 @@ export default async function SkillDetailPage({ params }: Props) {
 
   return (
     <div className="space-y-6">
+      <Link
+        href="/dashboard/skills"
+        className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors"
+      >
+        ← 返回 Skill 管理
+      </Link>
+
       <TerminalWindow title={`skills/${skill.name}`}>
         <p className="text-primary">$ sklhub edit --skill {skill.name}</p>
         <p className="text-muted-foreground">编辑 Skill 信息、管理版本和发布状态。</p>

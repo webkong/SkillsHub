@@ -2,11 +2,31 @@
   "name": "skillshub",
   "version": "0.1.0",
   "private": true,
+  "description": "Open-source marketplace and publishing platform for AI Agent Skills.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/webkong/SkillsHub.git"
+  },
+  "bugs": {
+    "url": "https://github.com/webkong/SkillsHub/issues"
+  },
+  "homepage": "https://github.com/webkong/SkillsHub#readme",
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts && tsx prisma/seed-agents.ts",
+    "db:studio": "prisma studio",
+    "docker:up": "docker compose up -d --build",
+    "docker:logs": "docker compose logs -f app",
+    "docker:down": "docker compose down"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.1",
@@ -45,7 +65,7 @@
     "vitest": "^2.1.9"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "pnpm db:seed"
   },
   "packageManager": "pnpm@9.15.0"
 }

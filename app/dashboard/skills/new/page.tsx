@@ -1,145 +1,218 @@
 "use client"
 
-import { useState, useTransition, useCallback } from "react"
-import { useRouter } from "next/navigation"
+import { useCallback, useRef, useState } from "react"
 import Link from "next/link"
-import { publishSkill } from "@/lib/actions/publish"
-import { TerminalWindow } from "@/components/terminal/terminal-window"
+import { useRouter } from "next/navigation"
 
-const TEMPLATE = `---
-name: my-skill
-version: 1.0.0
-description: 一句话描述你的 Skill
-author: your-name
-category: coding
-supportedAgents: [CLAUDE, CODEX]
----
+const MAX_SIZE = 50 * 1024 * 1024
 
-# 使用说明
-
-描述你的 Skill 功能和使用方法...
-
-## 示例
-
-\`\`\`
-示例用法
-\`\`\`
-`
+function validateFile(file: File): string | null {
+  if (!file.name.toLowerCase().endsWith(".zip")) return "仅支持 .zip 格式"
+  if (file.size <= 0) return "文件不能为空"
+  if (file.size > MAX_SIZE) return "文件大小不能超过 50MB"
+  return null
+}
 
 export default function NewSkillPage() {
   const router = useRouter()
-  const [content, setContent] = useState(TEMPLATE)
-  const [isPending, startTransition] = useTransition()
-  const [errors, setErrors] = useState<
-    { line: number; field: string; message: string; suggestion?: string }[]
-  >([])
-  const [submitError, setSubmitError] = useState("")
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [dragOver, setDragOver] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  const [selectedFile, setSelectedFile] = useState<{ name: string; size: number } | null>(null)
 
-  const handleSubmit = useCallback(() => {
-    setErrors([])
-    setSubmitError("")
+  const upload = useCallback((file: File) => {
+    setSelectedFile({ name: file.name, size: file.size })
+    const validationError = validateFile(file)
+    if (validationError) {
+      setError(validationError)
+      return
+    }
 
-    startTransition(async () => {
-      const result = await publishSkill(content)
+    setError(null)
+    setSuccess(false)
+    setUploading(true)
+    setProgress(0)
 
-      if (result.validationErrors) {
-        setErrors(result.validationErrors)
-        return
+    const formData = new FormData()
+    formData.append("file", file)
+
+    const xhr = new XMLHttpRequest()
+    xhr.open("POST", "/api/skills/upload")
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        setProgress(Math.round((event.loaded / event.total) * 100))
       }
+    }
 
-      if (result.error) {
-        setSubmitError(result.error)
-        return
-      }
+    xhr.onload = () => {
+      setUploading(false)
+      try {
+        const data = JSON.parse(xhr.responseText) as {
+          success?: boolean
+          skillId?: string
+          error?: string
+          validationErrors?: { field: string; message: string }[]
+        }
+        if (xhr.status === 200 && data.success) {
+          setSuccess(true)
+          setTimeout(() => router.push(data.skillId ? `/dashboard/skills/${data.skillId}` : "/dashboard/skills"), 900)
+          return
+        }
 
-      if (result.success) {
-        setSuccess(true)
-        setTimeout(() => router.push("/dashboard/skills"), 1500)
+        const details = data.validationErrors
+          ?.slice(0, 3)
+          .map((err) => `[${err.field}] ${err.message}`)
+          .join("；")
+        setError(details ? `${data.error || "发布失败"}：${details}` : data.error || "发布失败")
+      } catch {
+        setError("发布失败")
       }
-    })
-  }, [content, router])
+    }
+
+    xhr.onerror = () => {
+      setUploading(false)
+      setError("网络错误，请重试")
+    }
+
+    xhr.send(formData)
+  }, [router])
+
+  const handleDrop = useCallback((event: React.DragEvent) => {
+    event.preventDefault()
+    setDragOver(false)
+    const file = event.dataTransfer.files[0]
+    if (file) upload(file)
+  }, [upload])
+
+  const handleFileSelect = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (file) upload(file)
+    event.target.value = ""
+  }, [upload])
 
   return (
-    <div>
-      <TerminalWindow title="skills/new">
-        <p className="text-primary">$ sklhub publish --new</p>
-        <p className="text-muted-foreground">粘贴或编辑你的 SKILL.md 内容，然后点击发布。</p>
-      </TerminalWindow>
-
-      {/* 入口选择 */}
-      <div className="mt-4 flex items-center gap-4 font-mono text-sm">
-        <span className="text-primary border-b border-primary pb-0.5">简单粘贴模式</span>
-        <Link
-          href="/dashboard/skills/new/editor"
-          className="text-muted-foreground hover:text-foreground transition-colors"
-        >
-          Monaco 编辑器模式 →
-        </Link>
+    <div className="flex flex-col h-[calc(100vh-3.5rem-3rem)]">
+      <div className="flex items-center justify-between border-b border-border px-4 py-2 bg-card">
+        <div className="flex items-center gap-4">
+          <Link
+            href="/dashboard/skills"
+            className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            ← 返回 Skill 管理
+          </Link>
+          <h1 className="font-mono text-sm text-muted-foreground">
+            {"// ─── Skill zip 包发布 ─────────────────"}
+          </h1>
+        </div>
+        <div className="flex gap-1 rounded border border-border bg-background p-1 font-mono text-xs">
+          <span className="rounded bg-primary/10 px-3 py-1 text-primary">
+            zip 包模式
+          </span>
+          <Link
+            href="/dashboard/skills/new/editor"
+            className="rounded px-3 py-1 text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Monaco 编辑器模式
+          </Link>
+        </div>
       </div>
 
-      <div className="mt-6 space-y-4">
-        <h2 className="font-mono text-sm text-muted-foreground">
-          {"// ─── SKILL.md 内容 ─────────────────────────────"}
-        </h2>
-
-        <textarea
-          value={content}
-          onChange={(e) => {
-            setContent(e.target.value)
-            setErrors([])
-            setSubmitError("")
-          }}
-          rows={20}
-          className="w-full rounded border border-border bg-card p-4 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary resize-y"
-          placeholder="在此粘贴 SKILL.md 内容..."
-          disabled={isPending}
-        />
-
-        {/* 验证错误 */}
-        {errors.length > 0 && (
-          <div className="rounded border border-destructive/50 bg-destructive/5 p-4 space-y-2">
-            <p className="font-mono text-sm text-destructive">验证失败：</p>
-            {errors.map((err, i) => (
-              <div key={i} className="font-mono text-xs">
-                <span className="text-destructive">
-                  第 {err.line} 行 [{err.field}]: {err.message}
-                </span>
-                {err.suggestion && (
-                  <p className="text-muted-foreground mt-0.5 ml-4">
-                    💡 {err.suggestion}
-                  </p>
-                )}
-              </div>
-            ))}
+      <div className="flex flex-1 min-h-0">
+        <div className="flex flex-col w-1/2 border-r border-border">
+          <div className="px-3 py-1.5 border-b border-border bg-muted/30">
+            <span className="font-mono text-xs text-muted-foreground">上传 zip 包</span>
           </div>
-        )}
+          <div className="flex-1 min-h-0 bg-card p-4">
+            <div
+              onDragOver={(event) => { event.preventDefault(); setDragOver(true) }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={handleDrop}
+              onClick={() => inputRef.current?.click()}
+              className={`flex h-full cursor-pointer flex-col items-center justify-center rounded border-2 border-dashed px-6 text-center transition-colors ${
+                dragOver
+                  ? "border-primary bg-primary/5"
+                  : "border-border bg-background hover:border-muted-foreground"
+              }`}
+            >
+              <input
+                ref={inputRef}
+                type="file"
+                accept=".zip"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
 
-        {/* 提交错误 */}
-        {submitError && (
-          <div className="rounded border border-destructive/50 bg-destructive/5 p-3">
-            <p className="font-mono text-sm text-destructive">{submitError}</p>
+              {uploading ? (
+                <div className="space-y-3">
+                  <p className="font-mono text-sm text-muted-foreground">发布中... {progress}%</p>
+                  <div className="mx-auto h-1.5 w-64 max-w-full rounded-full bg-muted overflow-hidden">
+                    <div
+                      className="h-full bg-primary transition-all duration-300"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="font-mono text-sm text-foreground">拖拽 .zip 文件到此处，或点击选择文件</p>
+                  <p className="font-mono text-xs text-muted-foreground">zip 内需包含符合规范的 SKILL.md，文件大小 ≤50MB</p>
+                </div>
+              )}
+            </div>
           </div>
-        )}
-
-        {/* 成功提示 */}
-        {success && (
-          <div className="rounded border border-primary/50 bg-primary/5 p-3">
-            <p className="font-mono text-sm text-primary">
-              ✓ 发布成功！正在跳转...
-            </p>
-          </div>
-        )}
-
-        <div className="flex justify-end">
-          <button
-            onClick={handleSubmit}
-            disabled={isPending || success}
-            className="rounded border border-primary bg-primary/10 px-6 py-2 font-mono text-sm text-primary hover:bg-primary/20 transition-colors disabled:opacity-50"
-          >
-            {isPending ? "发布中..." : "发布 Skill"}
-          </button>
         </div>
+
+        <div className="flex flex-col w-1/2">
+          <div className="px-3 py-1.5 border-b border-border bg-muted/30">
+            <span className="font-mono text-xs text-muted-foreground">发布检查</span>
+          </div>
+          <div className="flex-1 min-h-0 overflow-auto bg-card p-4 font-mono text-sm">
+            <div className="space-y-4">
+              <div className="rounded border border-border bg-muted/30 p-3">
+                <p className="text-primary">$ sklhub publish --zip</p>
+                <p className="mt-1 text-xs text-muted-foreground">上传后会自动检查 zip 结构、SKILL.md 格式、路径安全，并把包存入配置的 GitHub/S3 存储。</p>
+              </div>
+
+              <div className="space-y-2 text-xs text-muted-foreground">
+                <p className="text-foreground">校验规则</p>
+                <p>✓ zip 根目录包含 SKILL.md，或只包含一个顶层 skill 目录</p>
+                <p>✓ SKILL.md frontmatter 符合 Skill 标准</p>
+                <p>✓ 不包含路径穿越、加密文件或不支持的压缩方法</p>
+                <p>✓ 文件大小 ≤50MB，解压后体积 ≤100MB</p>
+              </div>
+
+              {selectedFile && (
+                <div className="rounded border border-border bg-background p-3">
+                  <p className="text-xs text-muted-foreground">当前文件</p>
+                  <p className="mt-1 truncate text-foreground">{selectedFile.name}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{(selectedFile.size / 1024 / 1024).toFixed(2)} MB</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3 border-t border-border px-4 py-2.5 bg-card">
+        {error && (
+          <span className="font-mono text-xs text-destructive">{error}</span>
+        )}
+
+        {success && (
+          <span className="font-mono text-xs text-primary">✓ 发布成功！正在跳转...</span>
+        )}
+        {!error && !success && (
+          <span className="font-mono text-xs text-muted-foreground">等待上传 zip 包</span>
+        )}
+
+        <div className="flex-1" />
+        <span className="font-mono text-xs text-muted-foreground">
+          {uploading ? `${progress}%` : selectedFile ? selectedFile.name : "zip mode"}
+        </span>
       </div>
     </div>
   )

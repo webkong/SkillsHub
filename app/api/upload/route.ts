@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/db"
-import { uploadSkillZipToGitHub } from "@/lib/github-storage"
+import { uploadSkillPackage } from "@/lib/skill-package-storage"
 import { parseFrontmatterFields } from "@/lib/skill-utils"
 import { validateSkillZip } from "@/lib/skill-zip"
 
@@ -91,23 +91,23 @@ export async function POST(req: NextRequest) {
 
     const timestamp = Date.now()
     const fileName = `${skill.slug}-${version.version}-${timestamp}.zip`
-    const uploaded = await uploadSkillZipToGitHub({
+    const uploaded = await uploadSkillPackage({
       skillSlug: skill.slug,
       version: version.version,
       fileName,
       content: buffer,
     })
 
-    const url = uploaded.downloadUrl
-
     // 更新 SkillVersion.packageUrl
     await prisma.skillVersion.update({
       where: { id: versionId },
-      data: { packageUrl: url },
+      data: { packageUrl: uploaded.packageUrl },
     })
 
     return NextResponse.json({
-      url,
+      url: uploaded.downloadUrl,
+      packageUrl: uploaded.packageUrl,
+      storageProvider: uploaded.provider,
       githubUrl: uploaded.htmlUrl,
       path: uploaded.path,
       skillMdPath: zipValidation.skillMdPath,

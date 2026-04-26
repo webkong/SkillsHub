@@ -1,9 +1,13 @@
 import { prisma } from "@/lib/db"
 import { redis } from "@/lib/redis"
 import { CACHE_TTL } from "@/lib/constants"
+import { resolveSkillPackageDownloadUrl } from "@/lib/skill-package-storage"
 import { NextRequest, NextResponse } from "next/server"
 
 const RATE_LIMIT_MAX = 30 // 每 IP 每分钟最多 30 次
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
 
 async function checkRateLimit(ip: string): Promise<boolean> {
   const key = `ratelimit:cli:install:${ip}`
@@ -74,6 +78,9 @@ export async function GET(
       where: { id: skill.id },
       data: { downloads: { increment: 1 } },
     })
+    const packageInfo = activeVersion.packageUrl
+      ? await resolveSkillPackageDownloadUrl(activeVersion.packageUrl, _request.url)
+      : null
     return NextResponse.json({
       id: skill.id,
       name: skill.name,
@@ -81,13 +88,37 @@ export async function GET(
       version: activeVersion.version,
       content: activeVersion.content,
       packageUrl: activeVersion.packageUrl,
+      downloadUrl: packageInfo?.downloadUrl,
+      storageProvider: packageInfo?.provider,
+      install: packageInfo?.downloadUrl
+        ? {
+            curl: `curl -L '${packageInfo.downloadUrl}' -o '${skill.slug}-${activeVersion.version}.zip'`,
+          }
+        : undefined,
     })
   }
 
-  // 2. 再查爬取的 ScrapedSkill
-  const scraped = await prisma.scrapedSkill.findUnique({
+  // 2. 再查爬取的 ScrapedSkill（先按 slug 精确匹配，再按 author+slug 模糊匹配）
+  let scraped = await prisma.scrapedSkill.findUnique({
     where: { slug: skillName },
   })
+
+  // slug 未命中时，尝试用 author 辅助查找
+  if (!scraped && segments.length >= 2) {
+    const author = segments[0]
+    scraped = await prisma.scrapedSkill.findFirst({
+      where: {
+        slug: skillName,
+        author: { contains: author, mode: "insensitive" },
+      },
+    })
+    // 还查不到，尝试 author-slug 组合作为 slug
+    if (!scraped) {
+      scraped = await prisma.scrapedSkill.findUnique({
+        where: { slug: `${author}-${skillName}` },
+      })
+    }
+  }
 
   if (!scraped || !scraped.isPublished) {
     return NextResponse.json({ error: `Skill "${skillName}" 未找到` }, { status: 404 })
