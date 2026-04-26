@@ -14,7 +14,7 @@ export default async function Home() {
   let hotSkills: any[] = []
 
   try {
-    const [cats, featured, hot] = await Promise.all([
+    const [cats, featured, hot, publicUserSkills] = await Promise.all([
       prisma.category.findMany({
         where: { slug: { in: CATEGORY_SLUGS } },
         select: {
@@ -47,6 +47,17 @@ export default async function Home() {
           category: { select: { name: true, slug: true } },
         },
       }),
+      prisma.skill.findMany({
+        where: { isPublished: true, visibility: "PUBLIC" },
+        orderBy: { downloads: "desc" },
+        take: 6,
+        select: {
+          id: true, name: true, slug: true, namespace: true, description: true,
+          downloads: true, ratingAvg: true,
+          versions: { where: { isActive: true }, select: { version: true }, take: 1 },
+          category: { select: { name: true, slug: true } },
+        },
+      }),
     ])
 
     categories = cats.map((c) => ({
@@ -54,7 +65,24 @@ export default async function Home() {
       _count: { skills: c._count.scrapedSkills },
     }))
     featuredSkills = featured
-    hotSkills = hot
+    hotSkills = [
+      ...publicUserSkills.map((s) => ({
+        id: s.id,
+        name: s.name,
+        slug: s.slug,
+        description: s.description,
+        descriptionZh: null,
+        author: `@${s.namespace}`,
+        version: s.versions[0]?.version ?? null,
+        downloads: s.downloads,
+        stars: 0,
+        ratingAvg: s.ratingAvg,
+        githubStars: null,
+        githubUrl: null,
+        category: s.category,
+      })),
+      ...hot,
+    ].slice(0, 12)
   } catch (err) {
     console.error("[home] Error:", err)
   }

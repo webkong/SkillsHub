@@ -33,6 +33,9 @@ export async function subscribe(input: SubscribeInput): Promise<SubscriptionResu
   if (input.type === "SKILL") {
     const skill = await prisma.skill.findUnique({ where: { id: input.targetId } })
     if (!skill) return { error: "Skill 不存在" }
+    if (skill.visibility !== "PUBLIC" && skill.authorId !== session.user.id) {
+      return { error: "Skill 不存在" }
+    }
   } else {
     const category = await prisma.category.findUnique({ where: { id: input.targetId } })
     if (!category) return { error: "分类不存在" }

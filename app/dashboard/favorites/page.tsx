@@ -11,18 +11,22 @@ export default async function FavoritesPage() {
   if (!session?.user?.id) redirect("/auth/login")
 
   const favorites = await prisma.favorite.findMany({
-    where: { userId: session.user.id },
+    where: {
+      userId: session.user.id,
+      skill: { OR: [{ visibility: "PUBLIC", isPublished: true }, { authorId: session.user.id }] },
+    },
     include: {
       skill: {
         select: {
           id: true,
           name: true,
+          slug: true,
+          namespace: true,
           description: true,
           downloads: true,
           ratingAvg: true,
           ratingCount: true,
           supportedAgents: true,
-          author: { select: { name: true } },
         },
       },
     },
@@ -52,13 +56,13 @@ export default async function FavoritesPage() {
               <div className="flex items-center gap-2 px-4 py-2 border-b border-border bg-muted/50">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#28c840] shrink-0" />
                 <Link
-                  href={`/skills/${fav.skill.id}`}
+                  href={`/skills/${fav.skill.namespace}/${fav.skill.slug}`}
                   className="font-mono text-sm text-foreground hover:text-primary truncate"
                 >
                   {fav.skill.name}
                 </Link>
                 <span className="font-mono text-xs text-muted-foreground ml-auto">
-                  @{fav.skill.author.name || "unknown"}
+                  @{fav.skill.namespace}
                 </span>
               </div>
               <div className="p-4 flex items-start justify-between gap-4">

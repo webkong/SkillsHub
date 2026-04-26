@@ -6,6 +6,8 @@ import { validateSkillMd } from "@/lib/validators";
 import { generateEmbedding } from "@/lib/search";
 import { performSecurityScan } from "@/lib/security";
 import { parseFrontmatterFields, parseAgentList, generateSlug } from "@/lib/skill-utils";
+import { resolvePublishNamespace } from "@/lib/skill-namespace";
+import type { SkillVisibility } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -47,6 +49,30 @@ export async function toggleSkillPublish(
   return { success: true };
 }
 
+export async function updateSkillVisibility(
+  skillId: string,
+  visibility: SkillVisibility
+): Promise<{ success?: boolean; error?: string }> {
+  const session = await auth();
+  if (!session?.user?.id) return { error: "请先登录" };
+
+  const skill = await prisma.skill.findUnique({
+    where: { id: skillId },
+    select: { authorId: true },
+  });
+  if (!skill) return { error: "Skill 不存在" };
+  if (skill.authorId !== session.user.id) return { error: "无权操作此 Skill" };
+
+  await prisma.skill.update({
+    where: { id: skillId },
+    data: { visibility },
+  });
+
+  revalidatePath("/dashboard/skills");
+  revalidatePath("/");
+  return { success: true };
+}
+
 interface PublishResult {
   success?: boolean;
   skillId?: string;
@@ -57,7 +83,10 @@ interface PublishResult {
 /**
  * 发布 Skill Server Action
  */
-export async function publishSkill(content: string): Promise<PublishResult> {
+export async function publishSkill(
+  content: string,
+  options: { visibility?: SkillVisibility; namespaceType?: "user" | "group"; groupId?: string | null } = {}
+): Promise<PublishResult> {
   const session = await auth();
   if (!session?.user?.id) {
     return { error: "请先登录" };
@@ -85,11 +114,21 @@ export async function publishSkill(content: string): Promise<PublishResult> {
   const agents = parseAgentList(agentsRaw);
 
   const slug = generateSlug(name);
+  const visibility = options.visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE";
+  const namespaceResult = await resolvePublishNamespace(userId, {
+    namespaceType: options.namespaceType || "user",
+    groupId: options.groupId,
+  });
+  if (namespaceResult.error || !namespaceResult.namespace) {
+    return { error: namespaceResult.error || "无法解析发布路径" };
+  }
 
-  // 检查 name 是否已存在
-  const existing = await prisma.skill.findUnique({ where: { name } });
+  // 同一个命名空间下 slug 唯一
+  const existing = await prisma.skill.findUnique({
+    where: { namespace_slug: { namespace: namespaceResult.namespace, slug } },
+  });
   if (existing) {
-    return { error: `Skill "${name}" 已存在，请使用其他名称` };
+    return { error: `@${namespaceResult.namespace}/${slug} 已存在，请使用其他名称` };
   }
 
   // 3. 生成 embedding（graceful failure）
@@ -123,9 +162,12 @@ export async function publishSkill(content: string): Promise<PublishResult> {
         data: {
           name,
           slug,
+          namespace: namespaceResult.namespace,
+          visibility,
           description,
           content,
           authorId: userId,
+          groupId: namespaceResult.groupId,
           categoryId: category!.id,
           supportedAgents: validAgents,
           isPublished: false,
@@ -165,7 +207,7 @@ export async function publishSkill(content: string): Promise<PublishResult> {
     // 安全扫描通过，设为已发布
     await prisma.skill.update({
       where: { id: skill.skill.id },
-      data: { isPublished: true },
+      data: { isPublished: true, visibility },
     });
 
     revalidatePath("/publish");

@@ -203,9 +203,11 @@ export async function GET(
   // 支持: /api/cli/install/author/slug[/version] 或 /api/cli/install/slug[/version]
   let skillName: string
   let version: string | undefined
+  let namespace: string | undefined
 
   if (segments.length >= 3) {
     // author/slug/version
+    namespace = segments[0].replace(/^@/, "").toLowerCase()
     skillName = segments[1]
     version = segments[2]
   } else if (segments.length === 2) {
@@ -217,6 +219,7 @@ export async function GET(
       version = segments[1]
     } else {
       // author/slug
+      namespace = segments[0].replace(/^@/, "").toLowerCase()
       skillName = segments[1]
     }
   } else {
@@ -228,18 +231,29 @@ export async function GET(
   }
 
   // 1. 先查用户发布的 Skill
-  const skill = await prisma.skill.findUnique({
-    where: { slug: skillName },
-    include: {
-      versions: {
-        where: version ? { version } : { isActive: true },
-        orderBy: { createdAt: "desc" },
-        take: 1,
-      },
-    },
-  })
+  const skill = namespace
+    ? await prisma.skill.findUnique({
+        where: { namespace_slug: { namespace, slug: skillName } },
+        include: {
+          versions: {
+            where: version ? { version } : { isActive: true },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+        },
+      })
+    : await prisma.skill.findFirst({
+        where: { slug: skillName, visibility: "PUBLIC", isPublished: true },
+        include: {
+          versions: {
+            where: version ? { version } : { isActive: true },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+        },
+      })
 
-  if (skill && skill.isPublished && skill.versions[0]) {
+  if (skill && skill.isPublished && skill.visibility === "PUBLIC" && skill.versions[0]) {
     const activeVersion = skill.versions[0]
     await prisma.skill.update({
       where: { id: skill.id },

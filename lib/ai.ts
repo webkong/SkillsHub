@@ -47,7 +47,7 @@ export async function recommendSkills(description: string): Promise<RecommendRes
   // 2. 获取完整 Skill 信息
   const skillIds = searchResult.results.map((r) => r.id)
   const skills = await prisma.skill.findMany({
-    where: { id: { in: skillIds }, isPublished: true },
+    where: { id: { in: skillIds }, isPublished: true, visibility: "PUBLIC" },
     select: {
       id: true,
       name: true,

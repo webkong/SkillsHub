@@ -11,6 +11,13 @@ export async function toggleFavorite(skillId: string) {
   }
 
   const userId = session.user.id;
+  const skill = await prisma.skill.findUnique({
+    where: { id: skillId },
+    select: { authorId: true, visibility: true, isPublished: true },
+  });
+  if (!skill || (skill.visibility !== "PUBLIC" && skill.authorId !== userId)) {
+    return { error: "Skill 不存在" };
+  }
 
   const existing = await prisma.favorite.findUnique({
     where: { userId_skillId: { userId, skillId } },

@@ -11,7 +11,17 @@ export default async function ProfilePage() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, name: true, email: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      username: true,
+      usernameLocked: true,
+      skillGroups: {
+        orderBy: { createdAt: "desc" },
+        select: { id: true, name: true, slug: true, description: true },
+      },
+    },
   })
 
   if (!user) redirect("/auth/login")

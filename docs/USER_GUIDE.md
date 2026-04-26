@@ -66,6 +66,10 @@ Open:
 /dashboard/skills/new
 ```
 
+Before publishing, set a Skill username in `/dashboard/profile`. This creates your immutable personal namespace, so skills are addressed as `@username/skill`. You can also create Skill groups in the profile page; group-published skills use `@group/skill`.
+
+New skills are private by default. Choose `Public` during publishing, or change visibility later from Skill Management, when you want everyone to discover and install the skill.
+
 There are two publishing modes:
 
 - `zip 包模式`: upload a zip package that contains a valid `SKILL.md`.

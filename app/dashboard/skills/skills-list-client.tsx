@@ -3,12 +3,15 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTransition } from "react"
-import { toggleSkillPublish } from "@/lib/actions/publish"
+import { toggleSkillPublish, updateSkillVisibility } from "@/lib/actions/publish"
 import { cn } from "@/lib/utils"
 
 interface SkillItem {
   id: string
   name: string
+  slug: string
+  namespace: string
+  visibility: "PRIVATE" | "PUBLIC"
   description: string
   isPublished: boolean
   downloads: number
@@ -25,6 +28,8 @@ const tabs = [
   { label: "全部", value: undefined },
   { label: "已发布", value: "published" },
   { label: "草稿", value: "draft" },
+  { label: "公开", value: "public" },
+  { label: "私有", value: "private" },
 ] as const
 
 export function SkillsListClient({ skills, currentStatus }: Props) {
@@ -43,6 +48,14 @@ export function SkillsListClient({ skills, currentStatus }: Props) {
       if (result.error) {
         alert(result.error)
       }
+      router.refresh()
+    })
+  }
+
+  async function handleVisibility(skillId: string, visibility: "PRIVATE" | "PUBLIC") {
+    startTransition(async () => {
+      const result = await updateSkillVisibility(skillId, visibility)
+      if (result.error) alert(result.error)
       router.refresh()
     })
   }
@@ -114,9 +127,12 @@ export function SkillsListClient({ skills, currentStatus }: Props) {
                   >
                     {skill.isPublished ? "已发布" : "草稿"}
                   </span>
+                  <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                    {skill.visibility === "PUBLIC" ? "公开" : "私有"}
+                  </span>
                 </div>
                 <p className="font-mono text-xs text-muted-foreground truncate mt-0.5">
-                  {skill.description}
+                  @{skill.namespace}/{skill.slug} · {skill.description}
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0 ml-4">
@@ -126,6 +142,13 @@ export function SkillsListClient({ skills, currentStatus }: Props) {
                 <span className="font-mono text-xs text-muted-foreground">
                   ⭐ {skill.ratingAvg.toFixed(1)}
                 </span>
+                <button
+                  onClick={() => handleVisibility(skill.id, skill.visibility === "PUBLIC" ? "PRIVATE" : "PUBLIC")}
+                  disabled={isPending}
+                  className="rounded border border-border px-2 py-0.5 font-mono text-xs text-muted-foreground hover:text-primary hover:border-primary transition-colors disabled:opacity-50"
+                >
+                  {skill.visibility === "PUBLIC" ? "设为私有" : "设为公开"}
+                </button>
                 <button
                   onClick={() => handleToggle(skill.id)}
                   disabled={isPending}

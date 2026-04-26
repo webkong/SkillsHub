@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ suggestions: [] });
   }
 
-  const cacheKey = `suggestions:${q.toLowerCase()}`;
+  const cacheKey = `suggestions:v2-public:${q.toLowerCase()}`;
 
   // 尝试读取缓存
   try {
@@ -25,9 +25,10 @@ export async function GET(request: NextRequest) {
     const skills = await prisma.skill.findMany({
       where: {
         isPublished: true,
+        visibility: "PUBLIC",
         name: { contains: q, mode: "insensitive" },
       },
-      select: { id: true, name: true, slug: true },
+      select: { id: true, name: true, slug: true, namespace: true },
       orderBy: { downloads: "desc" },
       take: 8,
     });
@@ -36,6 +37,7 @@ export async function GET(request: NextRequest) {
       id: s.id,
       name: s.name,
       slug: s.slug,
+      namespace: s.namespace,
     }));
 
     // 写入缓存

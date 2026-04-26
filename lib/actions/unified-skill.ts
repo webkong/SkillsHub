@@ -40,7 +40,7 @@ export async function queryUnifiedSkills(
   const { search, categoryId, page, pageSize, sortBy = "downloads" } = params;
 
   // 1. 查询用户发布的 Skill
-  const userWhere: Record<string, unknown> = { isPublished: true };
+  const userWhere: Record<string, unknown> = { isPublished: true, visibility: "PUBLIC" };
   if (search) {
     userWhere.OR = [
       { name: { contains: search, mode: "insensitive" } },
@@ -88,7 +88,7 @@ export async function queryUnifiedSkills(
       downloads: s.downloads,
       ratingAvg: s.ratingAvg,
       source: "user",
-      author: s.author?.name || null,
+      author: `@${s.namespace}`,
       version: null,
       isComplete: true,
       createdAt: s.createdAt,

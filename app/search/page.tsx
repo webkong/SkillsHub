@@ -32,8 +32,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const skillIds = results.map((r) => r.id)
   const skills = skillIds.length > 0
     ? await prisma.skill.findMany({
-        where: { id: { in: skillIds } },
-        include: { author: { select: { name: true } }, versions: { where: { isActive: true }, select: { version: true }, take: 1 } },
+        where: { id: { in: skillIds }, isPublished: true, visibility: "PUBLIC" },
+        include: { versions: { where: { isActive: true }, select: { version: true }, take: 1 } },
       })
     : []
 
@@ -61,14 +61,14 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                   id: skill.id,
                   name: skill.name,
                   version: skill.versions[0]?.version || "latest",
-                  author: skill.author.name || "anonymous",
+                  author: skill.namespace,
                   description: skill.description,
                   downloads: skill.downloads,
                   rating: skill.ratingAvg,
                   ratingCount: skill.ratingCount,
                   securityStatus: "passed",
                   supportedAgents: skill.supportedAgents,
-                  installCommand: `sklhub add @${skill.slug}`,
+                  installCommand: `sklhub add ${skill.namespace}/${skill.slug}`,
                 }}
               />
             ))}

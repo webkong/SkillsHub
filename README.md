@@ -171,6 +171,8 @@ Developers can publish skills from `/dashboard/skills/new` using either:
 - `zip 包模式`: upload a zip containing a valid `SKILL.md`.
 - `Monaco 编辑器模式`: edit and publish `SKILL.md` directly.
 
+Publishing requires a Skill username in `/dashboard/profile`. Personal skills use `@username/skill`; group skills use `@group/skill`. New skills are private by default and become discoverable/installable only after their visibility is set to public.
+
 Zip uploads are validated server-side and stored in the configured GitHub/S3-compatible backend. `SkillVersion.packageUrl` stores an internal package reference, while install APIs resolve it to a usable download URL.
 
 Curl-friendly install metadata:

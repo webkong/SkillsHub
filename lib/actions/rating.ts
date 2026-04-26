@@ -19,6 +19,13 @@ export async function submitRating(
   }
 
   const userId = session.user.id;
+  const skill = await prisma.skill.findUnique({
+    where: { id: skillId },
+    select: { authorId: true, visibility: true, isPublished: true, namespace: true, slug: true },
+  });
+  if (!skill || (skill.visibility !== "PUBLIC" && skill.authorId !== userId)) {
+    return { error: "Skill 不存在" };
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.rating.upsert({
@@ -43,6 +50,6 @@ export async function submitRating(
     });
   });
 
-  revalidatePath(`/skills/${skillId}`);
+  revalidatePath(`/skills/${skill.namespace}/${skill.slug}`);
   return { success: true };
 }

@@ -11,12 +11,14 @@ export async function GET(
     where: { slug },
     include: {
       items: {
+        where: { skill: { isPublished: true, visibility: "PUBLIC" } },
         orderBy: { order: "asc" },
         include: {
           skill: {
             select: {
               name: true,
               slug: true,
+              namespace: true,
               versions: {
                 where: { isActive: true },
                 orderBy: { createdAt: "desc" },
@@ -40,7 +42,7 @@ export async function GET(
     slug: stack.slug,
     items: stack.items.map((item) => ({
       skillId: item.skillId,
-      skillName: item.skill.slug,
+      skillName: `${item.skill.namespace}/${item.skill.slug}`,
       version: item.skill.versions[0]?.version || "latest",
     })),
   })

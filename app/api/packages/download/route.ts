@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
+import { auth } from "@/lib/auth"
 import { decodePackageDownloadRef, fetchSkillPackage } from "@/lib/skill-package-storage"
 
 export const runtime = "nodejs"
@@ -20,10 +21,17 @@ export async function GET(req: NextRequest) {
 
     const knownPackage = await prisma.skillVersion.findFirst({
       where: { packageUrl },
-      select: { id: true },
+      select: { skill: { select: { authorId: true, visibility: true, isPublished: true } } },
     })
     if (!knownPackage) {
       return NextResponse.json({ error: "zip 包不存在" }, { status: 404 })
+    }
+    const session = await auth()
+    const canDownload =
+      (knownPackage.skill.isPublished && knownPackage.skill.visibility === "PUBLIC") ||
+      knownPackage.skill.authorId === session?.user?.id
+    if (!canDownload) {
+      return NextResponse.json({ error: "无权下载该 zip 包" }, { status: 404 })
     }
 
     const file = await fetchSkillPackage(packageUrl)

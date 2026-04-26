@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
@@ -22,6 +22,19 @@ export default function NewSkillPage() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
   const [selectedFile, setSelectedFile] = useState<{ name: string; size: number } | null>(null)
+  const [visibility, setVisibility] = useState<"PRIVATE" | "PUBLIC">("PRIVATE")
+  const [namespaceType, setNamespaceType] = useState<"user" | "group">("user")
+  const [groupId, setGroupId] = useState("")
+  const [namespaceInfo, setNamespaceInfo] = useState<{ username: string | null; groups: { id: string; name: string; slug: string }[] }>({ username: null, groups: [] })
+
+  useEffect(() => {
+    fetch("/api/skill-groups")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setNamespaceInfo({ username: data.username ?? null, groups: data.groups ?? [] })
+      })
+      .catch(() => {})
+  }, [])
 
   const upload = useCallback((file: File) => {
     setSelectedFile({ name: file.name, size: file.size })
@@ -38,6 +51,9 @@ export default function NewSkillPage() {
 
     const formData = new FormData()
     formData.append("file", file)
+    formData.append("visibility", visibility)
+    formData.append("namespaceType", namespaceType)
+    if (namespaceType === "group") formData.append("groupId", groupId)
 
     const xhr = new XMLHttpRequest()
     xhr.open("POST", "/api/skills/upload")
@@ -79,7 +95,7 @@ export default function NewSkillPage() {
     }
 
     xhr.send(formData)
-  }, [router])
+  }, [router, visibility, namespaceType, groupId])
 
   const handleDrop = useCallback((event: React.DragEvent) => {
     event.preventDefault()
@@ -183,6 +199,57 @@ export default function NewSkillPage() {
                 <p>✓ SKILL.md frontmatter 符合 Skill 标准</p>
                 <p>✓ 不包含路径穿越、加密文件或不支持的压缩方法</p>
                 <p>✓ 文件大小 ≤50MB，解压后体积 ≤100MB</p>
+              </div>
+
+              <div className="space-y-3 rounded border border-border bg-background p-3 text-xs">
+                <p className="text-foreground">发布设置</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibility("PRIVATE")}
+                    className={`rounded border px-3 py-2 text-left font-mono ${visibility === "PRIVATE" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
+                  >
+                    私有
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVisibility("PUBLIC")}
+                    className={`rounded border px-3 py-2 text-left font-mono ${visibility === "PUBLIC" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
+                  >
+                    公开
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNamespaceType("user")}
+                    className={`rounded border px-3 py-2 text-left font-mono ${namespaceType === "user" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
+                  >
+                    @{namespaceInfo.username || "未设置"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNamespaceType("group")}
+                    className={`rounded border px-3 py-2 text-left font-mono ${namespaceType === "group" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
+                  >
+                    分组
+                  </button>
+                </div>
+                {namespaceType === "group" && (
+                  <select
+                    value={groupId}
+                    onChange={(e) => setGroupId(e.target.value)}
+                    className="w-full rounded border border-border bg-card px-3 py-2 font-mono"
+                  >
+                    <option value="">选择分组</option>
+                    {namespaceInfo.groups.map((group) => (
+                      <option key={group.id} value={group.id}>@{group.slug} · {group.name}</option>
+                    ))}
+                  </select>
+                )}
+                {!namespaceInfo.username && (
+                  <p className="text-destructive">发布前请先在用户设置中设置 Skill 路径用户名。</p>
+                )}
               </div>
 
               {selectedFile && (

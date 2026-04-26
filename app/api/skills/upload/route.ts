@@ -4,6 +4,7 @@ import { uploadSkillPackage } from "@/lib/skill-package-storage"
 import { publishSkill } from "@/lib/actions/publish"
 import { parseFrontmatterFields, generateSlug } from "@/lib/skill-utils"
 import { validateSkillZip } from "@/lib/skill-zip"
+import type { SkillVisibility } from "@prisma/client"
 
 const MAX_SIZE = 50 * 1024 * 1024
 
@@ -13,6 +14,9 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData()
     const file = formData.get("file") as File | null
+    const visibility = formData.get("visibility") === "PUBLIC" ? "PUBLIC" : "PRIVATE"
+    const namespaceType = formData.get("namespaceType") === "group" ? "group" : "user"
+    const groupId = formData.get("groupId")?.toString() || null
 
     if (!file) {
       return NextResponse.json({ error: "缺少 zip 文件" }, { status: 400 })
@@ -44,7 +48,11 @@ export async function POST(req: NextRequest) {
     const version = fields.version
     const slug = generateSlug(name)
 
-    const publishResult = await publishSkill(zipValidation.skillMdContent)
+    const publishResult = await publishSkill(zipValidation.skillMdContent, {
+      visibility: visibility as SkillVisibility,
+      namespaceType,
+      groupId,
+    })
     if (publishResult.validationErrors) {
       return NextResponse.json(
         {
@@ -61,7 +69,7 @@ export async function POST(req: NextRequest) {
     const activeVersion = await prisma.skillVersion.findFirst({
       where: { skillId: publishResult.skillId, isActive: true },
       orderBy: { createdAt: "desc" },
-      select: { id: true, version: true },
+      select: { id: true, version: true, skill: { select: { namespace: true } } },
     })
     if (!activeVersion) {
       return NextResponse.json({ error: "Skill 已创建，但未找到可关联的版本" }, { status: 500 })
@@ -69,7 +77,7 @@ export async function POST(req: NextRequest) {
 
     const timestamp = Date.now()
     const uploaded = await uploadSkillPackage({
-      skillSlug: slug,
+      skillSlug: `${activeVersion.skill.namespace}-${slug}`,
       version: activeVersion.version || version,
       fileName: `${slug}-${activeVersion.version || version}-${timestamp}.zip`,
       content: buffer,

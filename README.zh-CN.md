@@ -171,6 +171,8 @@ docker compose exec postgres psql -U skillshub -d skillshub \
 - `zip 包模式`：上传包含合法 `SKILL.md` 的 zip 包。
 - `Monaco 编辑器模式`：直接在浏览器中编辑并发布 `SKILL.md`。
 
+发布前必须在 `/dashboard/profile` 设置 Skill 路径用户名。个人发布路径为 `@username/skill`，分组发布路径为 `@group/skill`。新 Skill 默认私有，只有设为公开后才会被其他用户发现和安装。
+
 zip 包会在服务端校验，并保存到配置的 GitHub/S3 兼容存储后端。`SkillVersion.packageUrl` 保存内部包引用，安装 API 会按存储方式解析出可用的下载地址。
 
 通过 curl 获取安装信息：

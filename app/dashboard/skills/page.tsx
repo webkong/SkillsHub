@@ -28,6 +28,8 @@ export default async function SkillsPage({ searchParams }: Props) {
   const where: Record<string, unknown> = { authorId: session.user.id }
   if (status === "published") where.isPublished = true
   if (status === "draft") where.isPublished = false
+  if (status === "private") where.visibility = "PRIVATE"
+  if (status === "public") where.visibility = "PUBLIC"
   // "stopped" 在业务上等同于 isPublished=false，但这里我们用同一个字段
   // 设计上 draft 和 stopped 都是 isPublished=false，通过 UI 统一展示
 
@@ -48,6 +50,9 @@ export default async function SkillsPage({ searchParams }: Props) {
     id: s.id,
     name: s.name,
     description: s.description,
+    slug: s.slug,
+    namespace: s.namespace,
+    visibility: s.visibility,
     isPublished: s.isPublished,
     downloads: s.downloads,
     ratingAvg: s.ratingAvg,

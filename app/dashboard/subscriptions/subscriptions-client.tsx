@@ -10,7 +10,7 @@ interface Subscription {
   type: string
   targetId: string
   createdAt: Date
-  skill: { id: string; name: string; slug: string; description: string } | null
+  skill: { id: string; name: string; slug: string; namespace: string; description: string } | null
 }
 
 export function SubscriptionsClient({
@@ -56,7 +56,7 @@ export function SubscriptionsClient({
             </span>
             {sub.skill && (
               <Link
-                href={`/skills/${sub.skill.id}`}
+                href={`/skills/${sub.skill.namespace}/${sub.skill.slug}`}
                 className="font-mono text-sm text-foreground hover:text-primary transition-colors truncate"
               >
                 {sub.skill.name}

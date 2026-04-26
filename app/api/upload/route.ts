@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     // 校验 Skill 归属
     const skill = await prisma.skill.findUnique({
       where: { id: skillId },
-      select: { authorId: true, slug: true, name: true },
+      select: { authorId: true, slug: true, namespace: true, name: true },
     })
     if (!skill || skill.authorId !== session.user.id) {
       return NextResponse.json({ error: "Skill 不存在或无权操作" }, { status: 403 })
@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
     const timestamp = Date.now()
     const fileName = `${skill.slug}-${version.version}-${timestamp}.zip`
     const uploaded = await uploadSkillPackage({
-      skillSlug: skill.slug,
+      skillSlug: `${skill.namespace}-${skill.slug}`,
       version: version.version,
       fileName,
       content: buffer,

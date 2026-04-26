@@ -48,6 +48,11 @@ enum TeamRole {
   MEMBER
 }
 
+enum SkillVisibility {
+  PRIVATE
+  PUBLIC
+}
+
 // ─── 用户与认证 ─────────────────────────────────────
 
 model User {
@@ -55,6 +60,8 @@ model User {
   email         String         @unique
   password      String?
   name          String?
+  username      String?        @unique
+  usernameLocked Boolean       @default(false)
   image         String?
   role          UserRole       @default(USER)
   emailVerified DateTime?
@@ -65,6 +72,7 @@ model User {
   subscriptions Subscription[]
   proMembership ProMembership?
   teamMembers   TeamMember[]
+  skillGroups   SkillGroup[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 }
@@ -92,12 +100,16 @@ model Account {
 
 model Skill {
   id              String                       @id @default(cuid())
-  name            String                       @unique
-  slug            String                       @unique
+  name            String
+  slug            String
+  namespace       String                       @default("unknown")
+  visibility      SkillVisibility              @default(PRIVATE)
   description     String
   content         String
   authorId        String
   author          User                         @relation(fields: [authorId], references: [id])
+  groupId         String?
+  group           SkillGroup?                  @relation(fields: [groupId], references: [id], onDelete: SetNull)
   categoryId      String
   category        Category                     @relation(fields: [categoryId], references: [id])
   downloads       Int                          @default(0)
@@ -115,9 +127,26 @@ model Skill {
   createdAt       DateTime                     @default(now())
   updatedAt       DateTime                     @updatedAt
 
+  @@unique([namespace, slug])
   @@index([categoryId])
   @@index([downloads])
   @@index([ratingAvg])
+  @@index([visibility])
+  @@index([groupId])
+}
+
+model SkillGroup {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  skills      Skill[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([ownerId])
 }
 
 // ─── Skill 版本 ─────────────────────────────────────

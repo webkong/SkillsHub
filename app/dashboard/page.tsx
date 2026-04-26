@@ -13,16 +13,26 @@ export default async function DashboardPage() {
   const userId = session.user.id
 
   const [favoriteCount, publishedCount, subscriptionCount, recentFavorites] = await Promise.all([
-    prisma.favorite.count({ where: { userId } }),
+    prisma.favorite.count({
+      where: {
+        userId,
+        skill: { OR: [{ visibility: "PUBLIC", isPublished: true }, { authorId: userId }] },
+      },
+    }),
     prisma.skill.count({ where: { authorId: userId } }),
     prisma.subscription.count({ where: { userId } }),
     prisma.favorite.findMany({
-      where: { userId },
+      where: {
+        userId,
+        skill: { OR: [{ visibility: "PUBLIC", isPublished: true }, { authorId: userId }] },
+      },
       include: {
         skill: {
           select: {
             id: true,
             name: true,
+            slug: true,
+            namespace: true,
             description: true,
             downloads: true,
             ratingAvg: true,
@@ -106,7 +116,7 @@ export default async function DashboardPage() {
             {recentFavorites.map((fav) => (
               <Link
                 key={fav.id}
-                href={`/skills/${fav.skill.id}`}
+                href={`/skills/${fav.skill.namespace}/${fav.skill.slug}`}
                 className="flex items-center justify-between px-4 py-3 border-b border-border last:border-b-0 hover:bg-muted/30 transition-colors"
               >
                 <div className="min-w-0">

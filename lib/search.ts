@@ -56,7 +56,7 @@ export async function searchSkills(
   page: number = 1,
   limit: number = 20
 ): Promise<SearchResponse> {
-  const cacheKey = `search:${query}:${page}:${limit}`;
+  const cacheKey = `search:v2-public:${query}:${page}:${limit}`;
 
   // 尝试读取缓存
   try {
@@ -100,14 +100,14 @@ async function vectorSearch(
     Prisma.sql`SELECT id, name, description, downloads, "ratingAvg",
             1 - (embedding <=> ${vectorStr}::vector) AS similarity
      FROM "Skill"
-     WHERE "isPublished" = true AND embedding IS NOT NULL
+     WHERE "isPublished" = true AND "visibility" = 'PUBLIC' AND embedding IS NOT NULL
      ORDER BY embedding <=> ${vectorStr}::vector
      LIMIT ${limit} OFFSET ${offset}`
   );
 
   const countResult = await prisma.$queryRaw<[{ count: bigint }]>(
     Prisma.sql`SELECT COUNT(*) as count FROM "Skill"
-     WHERE "isPublished" = true AND embedding IS NOT NULL`
+     WHERE "isPublished" = true AND "visibility" = 'PUBLIC' AND embedding IS NOT NULL`
   );
 
   return {
@@ -124,6 +124,7 @@ async function keywordSearch(
 ): Promise<SearchResponse> {
   const where = {
     isPublished: true,
+    visibility: "PUBLIC" as const,
     OR: [
       { name: { contains: query, mode: "insensitive" as const } },
       { description: { contains: query, mode: "insensitive" as const } },

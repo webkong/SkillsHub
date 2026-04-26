@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const [categories, featuredSkills, hotSkills] = await Promise.all([
+    const [categories, featuredSkills, hotSkills, publicUserSkills] = await Promise.all([
       // 分类：使用腾讯 SkillHub 的 7 个主分类
       prisma.category.findMany({
         where: {
@@ -49,7 +49,7 @@ export async function GET() {
           ratingAvg: true,
           githubStars: true,
           githubUrl: true,
-          category: { select: { name: true } },
+          category: { select: { name: true, slug: true } },
         },
       }),
 
@@ -71,7 +71,24 @@ export async function GET() {
           ratingAvg: true,
           githubStars: true,
           githubUrl: true,
-          category: { select: { name: true } },
+          category: { select: { name: true, slug: true } },
+        },
+      }),
+
+      prisma.skill.findMany({
+        where: { isPublished: true, visibility: "PUBLIC" },
+        orderBy: { downloads: "desc" },
+        take: 6,
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          namespace: true,
+          description: true,
+          downloads: true,
+          ratingAvg: true,
+          versions: { where: { isActive: true }, select: { version: true }, take: 1 },
+          category: { select: { name: true, slug: true } },
         },
       }),
     ]);
@@ -82,7 +99,24 @@ export async function GET() {
         skillCount: c._count.scrapedSkills,
       })),
       featuredSkills,
-      hotSkills,
+      hotSkills: [
+        ...publicUserSkills.map((s) => ({
+          id: s.id,
+          name: s.name,
+          slug: s.slug,
+          description: s.description,
+          descriptionZh: null,
+          author: `@${s.namespace}`,
+          version: s.versions[0]?.version ?? null,
+          downloads: s.downloads,
+          stars: 0,
+          ratingAvg: s.ratingAvg,
+          githubStars: null,
+          githubUrl: null,
+          category: s.category,
+        })),
+        ...hotSkills,
+      ].slice(0, 12),
     });
   } catch (err) {
     console.error("[api/home] Error:", err);

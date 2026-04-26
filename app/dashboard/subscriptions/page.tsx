@@ -24,8 +24,11 @@ export default async function SubscriptionsPage() {
 
   const skills = skillTargetIds.length > 0
     ? await prisma.skill.findMany({
-        where: { id: { in: skillTargetIds } },
-        select: { id: true, name: true, slug: true, description: true },
+        where: {
+          id: { in: skillTargetIds },
+          OR: [{ visibility: "PUBLIC", isPublished: true }, { authorId: session.user.id }],
+        },
+        select: { id: true, name: true, slug: true, namespace: true, description: true },
       })
     : []
 

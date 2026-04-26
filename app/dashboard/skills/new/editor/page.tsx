@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback, useMemo, useTransition } from "react"
+import { useState, useCallback, useEffect, useMemo, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import dynamic from "next/dynamic"
@@ -156,6 +156,19 @@ export default function SkillEditorPage() {
   const [errors, setErrors] = useState<ValidationError[]>([])
   const [isPending, startTransition] = useTransition()
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [visibility, setVisibility] = useState<"PRIVATE" | "PUBLIC">("PRIVATE")
+  const [namespaceType, setNamespaceType] = useState<"user" | "group">("user")
+  const [groupId, setGroupId] = useState("")
+  const [namespaceInfo, setNamespaceInfo] = useState<{ username: string | null; groups: { id: string; name: string; slug: string }[] }>({ username: null, groups: [] })
+
+  useEffect(() => {
+    fetch("/api/skill-groups")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setNamespaceInfo({ username: data.username ?? null, groups: data.groups ?? [] })
+      })
+      .catch(() => {})
+  }, [])
 
   const handleValidate = useCallback(() => {
     const result = validateSkillMd(content)
@@ -176,7 +189,7 @@ export default function SkillEditorPage() {
     }
     setMessage(null)
     startTransition(async () => {
-      const res = await publishSkill(content)
+      const res = await publishSkill(content, { visibility, namespaceType, groupId: namespaceType === "group" ? groupId : null })
       if (res.validationErrors) {
         setErrors(res.validationErrors)
         setMessage({ type: "error", text: "服务端验证失败" })
@@ -191,7 +204,7 @@ export default function SkillEditorPage() {
         setTimeout(() => router.push("/dashboard/skills"), 1500)
       }
     })
-  }, [content, router])
+  }, [content, router, visibility, namespaceType, groupId])
 
   const handleTemplateChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
     const tpl = TEMPLATES.find((t) => t.label === e.target.value)
@@ -319,6 +332,53 @@ export default function SkillEditorPage() {
         >
           {isPending ? "发布中..." : "发布"}
         </button>
+
+        <div className="flex items-center gap-1 rounded border border-border bg-background p-1 font-mono text-xs">
+          <button
+            type="button"
+            onClick={() => setVisibility("PRIVATE")}
+            className={`rounded px-2 py-1 ${visibility === "PRIVATE" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+          >
+            私有
+          </button>
+          <button
+            type="button"
+            onClick={() => setVisibility("PUBLIC")}
+            className={`rounded px-2 py-1 ${visibility === "PUBLIC" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+          >
+            公开
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1 rounded border border-border bg-background p-1 font-mono text-xs">
+          <button
+            type="button"
+            onClick={() => setNamespaceType("user")}
+            className={`rounded px-2 py-1 ${namespaceType === "user" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+          >
+            @{namespaceInfo.username || "未设置"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setNamespaceType("group")}
+            className={`rounded px-2 py-1 ${namespaceType === "group" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+          >
+            分组
+          </button>
+        </div>
+
+        {namespaceType === "group" && (
+          <select
+            value={groupId}
+            onChange={(e) => setGroupId(e.target.value)}
+            className="rounded border border-border bg-muted px-2 py-1.5 font-mono text-xs text-foreground focus:outline-none focus:border-primary"
+          >
+            <option value="">选择分组</option>
+            {namespaceInfo.groups.map((group) => (
+              <option key={group.id} value={group.id}>@{group.slug} · {group.name}</option>
+            ))}
+          </select>
+        )}
 
         {/* 状态消息 */}
         {message && (

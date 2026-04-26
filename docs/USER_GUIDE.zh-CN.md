@@ -64,6 +64,10 @@ docker compose exec postgres psql -U skillshub -d skillshub \
 /dashboard/skills/new
 ```
 
+发布前需要先在 `/dashboard/profile` 设置 Skill 路径用户名。用户名会成为个人命名空间，路径形如 `@username/skill`，设置后不可修改。也可以在用户设置中创建 Skill 分组，分组发布的路径形如 `@group/skill`。
+
+新发布的 Skill 默认是私有。只有选择“公开”，或后续在 Skill 管理中切换为公开，其他用户才可以发现和安装。
+
 有两种发布模式：
 
 - `zip 包模式`：上传包含合法 `SKILL.md` 的 zip 包。
