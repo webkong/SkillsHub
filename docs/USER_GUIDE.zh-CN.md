@@ -131,6 +131,8 @@ Skill 详情页支持：
 
 ## 使用 CLI 安装 Skill
 
+CLI 会调用 `/api/skills/install/...`，再根据返回的 `downloadUrl` 下载 zip 包。
+
 安装 Skill：
 
 ```bash
@@ -166,6 +168,8 @@ skillshub uninstall author/skill
 ```bash
 SKILLSHUB_API_URL=http://localhost:3000 skillshub add author/skill
 ```
+
+如果当前部署没有发布 CLI 包，Skill 详情页会显示 curl 命令，用来获取安装信息和 `downloadUrl`。
 
 ## 收藏和订阅
 

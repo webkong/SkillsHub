@@ -2,6 +2,8 @@
 
 Command-line tool for the [SkillsHub](https://skillshub.dev) AI Agent Skills Marketplace. Discover, install, and manage skills for your favorite AI coding agents.
 
+The CLI installs packages through the SkillsHub install API. Set `SKILLSHUB_API_URL` to your own SkillsHub deployment when using a private service or registry.
+
 ## Installation
 
 ```bash
@@ -12,6 +14,10 @@ Or use directly with npx:
 
 ```bash
 npx skillshub add <author/skill> --agent <agent>
+```
+
+```bash
+SKILLSHUB_API_URL=https://skills.example.com npx skillshub add <author/skill>
 ```
 
 ## Supported Agents

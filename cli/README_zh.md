@@ -2,6 +2,8 @@
 
 [SkillsHub](https://skillshub.dev) AI Agent Skills 市场命令行工具。发现、安装和管理 AI 编程助手的 Skills。
 
+CLI 通过 SkillsHub 安装 API 下载 zip 包。使用自己的 SkillsHub 服务或私有 npm 源时，设置 `SKILLSHUB_API_URL` 指向你的服务。
+
 ## 安装
 
 ```bash
@@ -12,6 +14,10 @@ npm install -g skillshub
 
 ```bash
 npx skillshub add <author/skill> --agent <agent>
+```
+
+```bash
+SKILLSHUB_API_URL=https://skills.example.com npx skillshub add <author/skill>
 ```
 
 ## 支持的 Agent

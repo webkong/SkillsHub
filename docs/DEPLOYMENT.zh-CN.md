@@ -88,6 +88,18 @@ S3_PRESIGN_EXPIRES_SECONDS=900
 
 如果 bucket 是公开读或前面挂了 CDN，配置 `S3_PUBLIC_BASE_URL`。未配置时，安装 API 会返回预签名下载地址。
 
+### CLI 展示
+
+只有当部署方声明了 CLI 包时，Skill 详情页才显示 CLI 安装命令：
+
+```env
+NEXT_PUBLIC_SKILLSHUB_CLI_INSTALL_COMMAND=npm install -g sklhub --registry https://registry.example.com
+NEXT_PUBLIC_SKILLSHUB_CLI_BINARY=sklhub
+NEXT_PUBLIC_APP_URL=https://skills.example.com
+```
+
+`NEXT_PUBLIC_SKILLSHUB_CLI_INSTALL_COMMAND` 为空时，详情页显示 `/api/skills/install/...` 的 curl 命令。
+
 ### OpenAI
 
 ```env

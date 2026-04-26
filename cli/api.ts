@@ -47,8 +47,8 @@ export async function fetchSkillInfo(
 ): Promise<SkillInfo> {
   const config = loadConfig()
   const url = version
-    ? `${config.apiUrl}/api/cli/install/${name}/${version}`
-    : `${config.apiUrl}/api/cli/install/${name}`
+    ? `${config.apiUrl}/api/skills/install/${name}/${version}`
+    : `${config.apiUrl}/api/skills/install/${name}`
   const res = await fetchWithRetry(url)
   return res.json() as Promise<SkillInfo>
 }

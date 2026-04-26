@@ -181,6 +181,15 @@ curl http://localhost:3000/api/skills/install/author/skill-slug
 
 The JSON response includes `downloadUrl` and an example `install.curl` command.
 
+If you publish the CLI to npm or a private registry, expose it in the UI:
+
+```env
+NEXT_PUBLIC_SKILLSHUB_CLI_INSTALL_COMMAND=npm install -g sklhub --registry https://registry.example.com
+NEXT_PUBLIC_SKILLSHUB_CLI_BINARY=sklhub
+```
+
+When `NEXT_PUBLIC_SKILLSHUB_CLI_INSTALL_COMMAND` is empty, skill detail pages show the curl install API command instead.
+
 See [docs/SKILL_AUTHORING.md](docs/SKILL_AUTHORING.md) for the `SKILL.md` format and package rules.
 
 ## CLI
@@ -200,6 +209,8 @@ skillshub add author/skill --agent claude
 skillshub list
 skillshub update author/skill
 ```
+
+The CLI installs packages through the SkillsHub install API (`/api/skills/install/...`). The API resolves GitHub, S3, OBS, or proxy-backed package storage and returns the zip `downloadUrl`.
 
 See [cli/README.md](cli/README.md) and [cli/README_zh.md](cli/README_zh.md).
 

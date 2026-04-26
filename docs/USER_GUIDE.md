@@ -133,6 +133,8 @@ The skill detail page supports:
 
 ## Install Skills with CLI
 
+The CLI calls `/api/skills/install/...`, then downloads the zip from the returned `downloadUrl`.
+
 Install a skill:
 
 ```bash
@@ -168,6 +170,8 @@ Use a custom API endpoint:
 ```bash
 SKILLSHUB_API_URL=http://localhost:3000 skillshub add author/skill
 ```
+
+If the current deployment has not published a CLI package, use the curl command shown on the skill detail page to retrieve install metadata and `downloadUrl`.
 
 ## Favorites and Subscriptions
 

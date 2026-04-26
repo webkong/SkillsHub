@@ -181,6 +181,15 @@ curl http://localhost:3000/api/skills/install/author/skill-slug
 
 返回 JSON 包含 `downloadUrl` 和示例 `install.curl` 命令。
 
+如果你把 CLI 发布到了 npm 或自己的私服，可以在界面中开启 CLI 安装提示：
+
+```env
+NEXT_PUBLIC_SKILLSHUB_CLI_INSTALL_COMMAND=npm install -g sklhub --registry https://registry.example.com
+NEXT_PUBLIC_SKILLSHUB_CLI_BINARY=sklhub
+```
+
+`NEXT_PUBLIC_SKILLSHUB_CLI_INSTALL_COMMAND` 为空时，Skill 详情页会显示 curl 调用安装 API 的命令。
+
 详见 [docs/SKILL_AUTHORING.zh-CN.md](docs/SKILL_AUTHORING.zh-CN.md)。
 
 ## CLI
@@ -200,6 +209,8 @@ skillshub add author/skill --agent claude
 skillshub list
 skillshub update author/skill
 ```
+
+CLI 通过 SkillsHub 安装 API（`/api/skills/install/...`）安装包。API 会根据 GitHub、S3、OBS 或服务代理等存储方式解析并返回 zip `downloadUrl`。
 
 详见 [cli/README_zh.md](cli/README_zh.md)。
 

@@ -1,9 +1,9 @@
 import * as fs from "fs"
 import * as path from "path"
-import { execSync } from "child_process"
+import { execFileSync, execSync } from "child_process"
 import { loadConfig, saveConfig } from "../config"
 import { getAgentDir, listAgentKeys, AGENT_MAP } from "../agents"
-import { fetchSkillInfo } from "../api"
+import { fetchSkillInfo, type SkillInfo } from "../api"
 
 const API_BASE = "https://api.github.com"
 
@@ -230,6 +230,60 @@ async function downloadSkillFiles(target: RepoTarget, targetDir: string): Promis
   }
 }
 
+// ── SkillsHub zip package download ─────────────────────────────────
+
+async function downloadZipPackage(url: string, targetDir: string): Promise<number> {
+  const res = await fetch(url, {
+    headers: { "User-Agent": "skillshub-cli" },
+    redirect: "follow",
+  })
+  if (!res.ok) {
+    throw new Error(`Package download failed: HTTP ${res.status}`)
+  }
+
+  const tmpDir = fs.mkdtempSync(path.join(targetDir, "__tmp_zip_"))
+  const tmpFile = path.join(tmpDir, "skill.zip")
+  const extractDir = path.join(tmpDir, "extract")
+  fs.mkdirSync(extractDir, { recursive: true })
+  fs.writeFileSync(tmpFile, Buffer.from(await res.arrayBuffer()))
+
+  try {
+    execFileSync("unzip", ["-q", tmpFile, "-d", extractDir], { stdio: "ignore" })
+  } catch {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+    throw new Error("zip extraction failed; make sure the unzip command is available")
+  }
+
+  let srcDir = extractDir
+  const rootEntries = fs.readdirSync(extractDir, { withFileTypes: true })
+  const rootSkillMd = path.join(extractDir, "SKILL.md")
+  const rootDirs = rootEntries.filter((entry) => entry.isDirectory())
+  if (!fs.existsSync(rootSkillMd) && rootDirs.length === 1) {
+    srcDir = path.join(extractDir, rootDirs[0].name)
+  }
+
+  const count = copyDir(srcDir, targetDir)
+  fs.rmSync(tmpDir, { recursive: true, force: true })
+  return count
+}
+
+async function installSkillPayload(info: SkillInfo, targetDir: string): Promise<number> {
+  if (info.downloadUrl) {
+    console.log(`> Downloading ${info.slug}@${info.version} from SkillsHub package storage...`)
+    return downloadZipPackage(info.downloadUrl, targetDir)
+  }
+
+  if (info.githubUrl) {
+    const parsed = parseGithubUrl(info.githubUrl)
+    if (parsed) {
+      console.log(`> Downloading ${info.slug}@${info.version} from GitHub fallback...`)
+      return downloadSkillFiles(parsed, targetDir)
+    }
+  }
+
+  throw new Error("No package download URL returned by install API")
+}
+
 // ── Install command ─────────────────────────────────────────────────
 
 export async function install(args: string[]) {
@@ -255,11 +309,15 @@ Examples:
   const agentIdx = args.indexOf("--agent")
   const agentKey = agentIdx !== -1 ? args[agentIdx + 1] : null
 
-  // Resolve to actual GitHub repo + subPath
-  console.log(`> Resolving ${owner}/${slug}...`)
-  const target = await resolveRepoTarget(owner, slug)
-  if (target.subPath) {
-    console.log(`> Found in monorepo: ${target.owner}/${target.repo} → ${target.subPath}`)
+  console.log(`> Resolving ${owner}/${slug} from SkillsHub install API...`)
+  let info: SkillInfo | null = null
+  try {
+    info = await fetchSkillInfo(`${owner}/${slug}`)
+    if (info.downloadUrl) {
+      console.log(`> Resolved package via API (${info.storageProvider || "storage"})`)
+    }
+  } catch (err) {
+    console.log(`> SkillsHub install API unavailable, trying GitHub fallback...`)
   }
 
   const defaultDir = path.join(
@@ -278,14 +336,19 @@ Examples:
     }
     fs.mkdirSync(skillDir, { recursive: true })
 
-    console.log(`> Downloading ${owner}/${slug} from GitHub...`)
-    const fileCount = await downloadSkillFiles(target, skillDir)
+    let fileCount: number
+    if (info) {
+      fileCount = await installSkillPayload(info, skillDir)
+    } else {
+      const target = await resolveRepoTarget(owner, slug)
+      fileCount = await downloadSkillFiles(target, skillDir)
+    }
     console.log(`> Download complete, ${fileCount} files`)
 
     const config = loadConfig()
     config.skills[`${owner}/${slug}`] = {
       name: slug,
-      version: "latest",
+      version: info?.version || "latest",
       installedAt: new Date().toISOString(),
     }
     saveConfig(config)
@@ -316,9 +379,14 @@ Supported agents: ${listAgentKeys().join(", ")}`)
 
     fs.mkdirSync(skillDir, { recursive: true })
 
-    console.log(`> Downloading ${owner}/${slug} from GitHub...`)
     try {
-      const fileCount = await downloadSkillFiles(target, skillDir)
+      let fileCount: number
+      if (info) {
+        fileCount = await installSkillPayload(info, skillDir)
+      } else {
+        const target = await resolveRepoTarget(owner, slug)
+        fileCount = await downloadSkillFiles(target, skillDir)
+      }
       console.log(`> Download complete, ${fileCount} files`)
     } catch (err) {
       fs.rmSync(skillDir, { recursive: true })
@@ -337,7 +405,7 @@ Supported agents: ${listAgentKeys().join(", ")}`)
   const config = loadConfig()
   config.skills[`${owner}/${slug}`] = {
     name: slug,
-    version: "latest",
+    version: info?.version || "latest",
     installedAt: new Date().toISOString(),
   }
   saveConfig(config)

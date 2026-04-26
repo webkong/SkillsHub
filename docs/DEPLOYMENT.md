@@ -90,6 +90,18 @@ S3_PRESIGN_EXPIRES_SECONDS=900
 
 Set `S3_PUBLIC_BASE_URL` when the bucket is public or fronted by a CDN. Without it, install APIs return a presigned download URL.
 
+### CLI Display
+
+Skill detail pages show CLI commands only when the deployment advertises a CLI package:
+
+```env
+NEXT_PUBLIC_SKILLSHUB_CLI_INSTALL_COMMAND=npm install -g sklhub --registry https://registry.example.com
+NEXT_PUBLIC_SKILLSHUB_CLI_BINARY=sklhub
+NEXT_PUBLIC_APP_URL=https://skills.example.com
+```
+
+Leave `NEXT_PUBLIC_SKILLSHUB_CLI_INSTALL_COMMAND` empty to show curl commands for `/api/skills/install/...` instead.
+
 ### OpenAI
 
 ```env

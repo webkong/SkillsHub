@@ -47,6 +47,9 @@ export default async function SkillDetailPage({ params }: Props) {
       skill={skill}
       skillMdContent={content.skillMdContent}
       fileTree={content.fileTree}
+      appBaseUrl={process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || ""}
+      cliInstallCommand={process.env.NEXT_PUBLIC_SKILLSHUB_CLI_INSTALL_COMMAND || ""}
+      cliBinary={process.env.NEXT_PUBLIC_SKILLSHUB_CLI_BINARY || "sklhub"}
     />
   )
 }

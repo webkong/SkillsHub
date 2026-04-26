@@ -59,13 +59,22 @@ interface DetailProps {
   skill: SkillData;
   skillMdContent?: string | null;
   fileTree?: FileNode[] | null;
+  appBaseUrl: string;
+  cliInstallCommand: string;
+  cliBinary: string;
 }
 
-export function SkillDetailClient({ skill, skillMdContent, fileTree }: DetailProps) {
+function installApiUrl(appBaseUrl: string, author: string, slug: string): string {
+  const path = `/api/skills/install/${encodeURIComponent(author)}/${encodeURIComponent(slug)}`;
+  return appBaseUrl ? `${appBaseUrl.replace(/\/+$/, "")}${path}` : path;
+}
+
+export function SkillDetailClient({ skill, skillMdContent, fileTree, appBaseUrl, cliInstallCommand, cliBinary }: DetailProps) {
   const authorName = skill.author?.replace(/^@/, "") || "unknown";
   const [showInstall, setShowInstall] = useState(false);
   const { t, locale } = useI18n();
   const desc = locale === "zh" ? (skill.descriptionZh || skill.description) : skill.description;
+  const hasCli = Boolean(cliInstallCommand.trim());
 
   return (
     <div className='max-w-4xl mx-auto px-4 py-8'>
@@ -107,7 +116,13 @@ export function SkillDetailClient({ skill, skillMdContent, fileTree }: DetailPro
       <div className='grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-8 mt-8'>
         <div className='space-y-8'>
           {/* 安装命令 */}
-          <InstallCard author={authorName} slug={skill.slug} />
+          <InstallCard
+            author={authorName}
+            slug={skill.slug}
+            appBaseUrl={appBaseUrl}
+            hasCli={hasCli}
+            cliBinary={cliBinary}
+          />
 
           {skill.githubDescription && (
             <section>
@@ -220,23 +235,50 @@ export function SkillDetailClient({ skill, skillMdContent, fileTree }: DetailPro
       </div>
 
       {/* 安装弹窗 */}
-      {showInstall && <InstallModal author={authorName} slug={skill.slug} onClose={() => setShowInstall(false)} />}
+      {showInstall && (
+        <InstallModal
+          author={authorName}
+          slug={skill.slug}
+          appBaseUrl={appBaseUrl}
+          hasCli={hasCli}
+          cliInstallCommand={cliInstallCommand}
+          cliBinary={cliBinary}
+          onClose={() => setShowInstall(false)}
+        />
+      )}
     </div>
   );
 }
 
-function InstallModal({ author, slug, onClose }: { author: string; slug: string; onClose: () => void }) {
+function InstallModal({
+  author,
+  slug,
+  appBaseUrl,
+  hasCli,
+  cliInstallCommand,
+  cliBinary,
+  onClose,
+}: {
+  author: string;
+  slug: string;
+  appBaseUrl: string;
+  hasCli: boolean;
+  cliInstallCommand: string;
+  cliBinary: string;
+  onClose: () => void;
+}) {
   const [agents, setAgents] = useState<AgentData[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [copied, setCopied] = useState(false);
   const { t } = useI18n();
 
   useEffect(() => {
+    if (!hasCli) return;
     fetch("/api/agents")
       .then((r) => r.json())
       .then(setAgents)
       .catch(() => {});
-  }, []);
+  }, [hasCli]);
 
   const toggleAgent = (key: string) => {
     setSelected((prev) => {
@@ -248,10 +290,12 @@ function InstallModal({ author, slug, onClose }: { author: string; slug: string;
   };
 
   const agentKeys = Array.from(selected).join(",");
-  const installCmd = `npx sklhub add ${author}/${slug} --agent ${agentKeys}`;
+  const cliSkillCmd = `${cliBinary} add ${author}/${slug}${agentKeys ? ` --agent ${agentKeys}` : ""}`;
+  const curlCmd = `curl -s '${installApiUrl(appBaseUrl, author, slug)}'`;
+  const installCmd = hasCli ? cliSkillCmd : curlCmd;
 
   const handleCopy = async () => {
-    if (!selected.size) return;
+    if (hasCli && !selected.size) return;
     await navigator.clipboard.writeText(installCmd);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
@@ -268,33 +312,56 @@ function InstallModal({ author, slug, onClose }: { author: string; slug: string;
           </button>
         </div>
 
-        {/* Agent 三列网格 */}
-        <div className='px-6 py-4 max-h-80 overflow-y-auto'>
-          <div className='grid grid-cols-3 gap-2'>
-            {agents.map((agent) => {
-              const isSelected = selected.has(agent.key);
-              return (
-                <button
-                  key={agent.key}
-                  onClick={() => toggleAgent(agent.key)}
-                  className={`rounded border p-3 text-left transition-colors ${isSelected ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/50"}`}
-                >
-                  <div className='flex items-center gap-2'>
-                    {agent.color && <span className='w-3 h-3 rounded-sm shrink-0' style={{ backgroundColor: agent.color }} />}
-                    <span className={`font-mono text-xs font-medium truncate ${isSelected ? "text-primary" : "text-foreground"}`}>{agent.name}</span>
-                  </div>
-                  <div className='font-mono text-[10px] text-muted-foreground mt-1 truncate'>{agent.skillDir}</div>
-                </button>
-              );
-            })}
+        {hasCli ? (
+          <>
+            <div className='px-6 pt-4'>
+              <div className='rounded border border-border bg-muted/30 p-3'>
+                <div className='font-mono text-xs text-muted-foreground mb-1'>CLI</div>
+                <div className='font-mono text-xs text-foreground/80 break-all'>
+                  <span className='text-primary'>$</span> {cliInstallCommand}
+                </div>
+              </div>
+            </div>
+            <div className='px-6 py-4 max-h-80 overflow-y-auto'>
+              <div className='grid grid-cols-3 gap-2'>
+                {agents.map((agent) => {
+                  const isSelected = selected.has(agent.key);
+                  return (
+                    <button
+                      key={agent.key}
+                      onClick={() => toggleAgent(agent.key)}
+                      className={`rounded border p-3 text-left transition-colors ${isSelected ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/50"}`}
+                    >
+                      <div className='flex items-center gap-2'>
+                        {agent.color && <span className='w-3 h-3 rounded-sm shrink-0' style={{ backgroundColor: agent.color }} />}
+                        <span className={`font-mono text-xs font-medium truncate ${isSelected ? "text-primary" : "text-foreground"}`}>{agent.name}</span>
+                      </div>
+                      <div className='font-mono text-[10px] text-muted-foreground mt-1 truncate'>{agent.skillDir}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className='px-6 py-4'>
+            <div className='rounded border border-border bg-muted/30 p-3'>
+              <div className='font-mono text-xs text-muted-foreground mb-1'>curl</div>
+              <div className='font-mono text-xs text-foreground/80 break-all'>
+                <span className='text-primary'>$</span> {curlCmd}
+              </div>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* 安装命令预览 */}
         <div className='px-6 py-4 border-t border-border'>
-          {selected.size > 0 ? (
+          {!hasCli || selected.size > 0 ? (
             <div className='space-y-2'>
-              <div className='font-mono text-xs text-muted-foreground'>{t.skillDetail.installCommand} ({selected.size} Agent{selected.size > 1 ? "s" : ""})</div>
+              <div className='font-mono text-xs text-muted-foreground'>
+                {t.skillDetail.installCommand}
+                {hasCli ? ` (${selected.size} Agent${selected.size > 1 ? "s" : ""})` : ""}
+              </div>
               <div className='rounded border border-border bg-muted/30 p-3'>
                 <div className='font-mono text-xs text-foreground/80'>
                   <span className='text-primary'>$</span> {installCmd}
@@ -426,10 +493,22 @@ function SkillMdViewer({ content }: { content: string }) {
   );
 }
 
-function InstallCard({ author, slug }: { author: string; slug: string }) {
+function InstallCard({
+  author,
+  slug,
+  appBaseUrl,
+  hasCli,
+  cliBinary,
+}: {
+  author: string;
+  slug: string;
+  appBaseUrl: string;
+  hasCli: boolean;
+  cliBinary: string;
+}) {
   const [copied, setCopied] = useState(false);
   const { t } = useI18n();
-  const cmd = `npx sklhub add ${author}/${slug}`;
+  const cmd = hasCli ? `${cliBinary} add ${author}/${slug}` : `curl -s '${installApiUrl(appBaseUrl, author, slug)}'`;
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(cmd);
@@ -456,7 +535,9 @@ function InstallCard({ author, slug }: { author: string; slug: string }) {
           )}
         </span>
       </button>
-      <div className='px-4 pb-2 font-mono text-[10px] text-muted-foreground'>{t.skillDetail.installDefault.replace("{slug}", slug)}</div>
+      <div className='px-4 pb-2 font-mono text-[10px] text-muted-foreground'>
+        {hasCli ? t.skillDetail.installDefault.replace("{slug}", slug) : "curl → install API → downloadUrl"}
+      </div>
     </div>
   );
 }
