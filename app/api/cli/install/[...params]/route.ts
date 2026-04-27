@@ -27,6 +27,134 @@ const AGENT_DIRS: Record<string, string> = {
   goose: "$HOME/.config/goose/skills",
 }
 
+const MAX_GITHUB_INSTALL_FILES = 200
+const MAX_GITHUB_INSTALL_BYTES = 20 * 1024 * 1024
+
+interface GitHubInstallFile {
+  path: string
+  url: string
+  size: number
+}
+
+interface GitHubContentItem {
+  path: string
+  name: string
+  type: "file" | "dir" | string
+  size?: number
+  download_url?: string | null
+}
+
+function parseGitHubTreeUrl(url: string): { owner: string; repo: string; branch: string; subPath: string } | null {
+  const parsed = url.match(/github\.com\/([^/]+)\/([^/#?]+)/)
+  if (!parsed) return null
+
+  const owner = parsed[1]
+  const repo = parsed[2].replace(/\.git$/, "")
+  const tree = url.match(/\/tree\/([^/]+)\/(.+?)(?:[?#].*)?$/)
+  return {
+    owner,
+    repo,
+    branch: tree?.[1] || "main",
+    subPath: (tree?.[2] || "").replace(/^\/+|\/+$/g, ""),
+  }
+}
+
+function encodeGitHubContentsPath(path: string): string {
+  return path.split("/").filter(Boolean).map(encodeURIComponent).join("/")
+}
+
+async function fetchGitHubContentFiles(params: {
+  owner: string
+  repo: string
+  branch: string
+  subPath: string
+  currentPath: string
+  rootPath: string
+  headers: Record<string, string>
+  files: GitHubInstallFile[]
+}): Promise<string | null> {
+  const encodedPath = encodeGitHubContentsPath(params.currentPath)
+  const url = `https://api.github.com/repos/${params.owner}/${params.repo}/contents/${encodedPath}?ref=${encodeURIComponent(params.branch)}`
+  const res = await fetch(url, { headers: params.headers })
+  if (!res.ok) return `GitHub 子目录读取失败: ${res.status}`
+
+  const data = await res.json() as GitHubContentItem | GitHubContentItem[]
+  const items = Array.isArray(data) ? data : [data]
+
+  for (const item of items) {
+    if (item.type === "dir") {
+      const error = await fetchGitHubContentFiles({
+        ...params,
+        currentPath: item.path,
+      })
+      if (error) return error
+      continue
+    }
+    if (item.type !== "file") continue
+
+    const relPath = item.path.startsWith(`${params.rootPath}/`)
+      ? item.path.slice(params.rootPath.length + 1)
+      : item.name
+    if (!relPath || relPath.includes("..")) continue
+
+    params.files.push({
+      path: relPath,
+      size: item.size || 0,
+      url: item.download_url || `https://raw.githubusercontent.com/${params.owner}/${params.repo}/${encodeURIComponent(params.branch)}/${encodeGitHubContentsPath(item.path)}`,
+    })
+
+    if (params.files.length > MAX_GITHUB_INSTALL_FILES) {
+      return `GitHub 子目录文件过多（>${MAX_GITHUB_INSTALL_FILES}），已阻止安装`
+    }
+    const totalSize = params.files.reduce((sum, file) => sum + file.size, 0)
+    if (totalSize > MAX_GITHUB_INSTALL_BYTES) {
+      return `GitHub 子目录过大（>${Math.ceil(MAX_GITHUB_INSTALL_BYTES / 1024 / 1024)}MB），已阻止安装`
+    }
+  }
+
+  return null
+}
+
+async function resolveGitHubInstallFiles(githubUrl: string): Promise<{ files?: GitHubInstallFile[]; error?: string }> {
+  const parsed = parseGitHubTreeUrl(githubUrl)
+  if (!parsed) return { error: "无法解析 GitHub 地址" }
+
+  if (!parsed.subPath) {
+    return { error: "该 GitHub 地址未指向具体 Skill 子目录，已阻止整仓库安装" }
+  }
+
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github.v3+json",
+    "User-Agent": "SkillsHub",
+  }
+  const token = process.env.GITHUB_TOKENS?.split(",")[0]?.trim() || process.env.GITHUB_TOKEN
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const files: GitHubInstallFile[] = []
+  const error = await fetchGitHubContentFiles({
+    ...parsed,
+    currentPath: parsed.subPath,
+    rootPath: parsed.subPath,
+    headers,
+    files,
+  })
+  if (error) return { error }
+
+  if (files.length === 0) return { error: "GitHub 子目录中没有可安装文件" }
+  if (!files.some((file) => file.path.toLowerCase() === "skill.md")) {
+    return { error: "GitHub 子目录中未找到 SKILL.md" }
+  }
+  if (files.length > MAX_GITHUB_INSTALL_FILES) {
+    return { error: `GitHub 子目录文件过多（${files.length}），已阻止安装` }
+  }
+  const totalSize = files.reduce((sum, file) => sum + file.size, 0)
+  if (totalSize > MAX_GITHUB_INSTALL_BYTES) {
+    return { error: `GitHub 子目录过大（${Math.ceil(totalSize / 1024 / 1024)}MB），已阻止安装` }
+  }
+
+  return { files }
+}
+
 function parseAgentKeys(req: NextRequest): string[] {
   const value = req.nextUrl.searchParams.get("agent") || req.nextUrl.searchParams.get("agents") || ""
   return value
@@ -56,9 +184,13 @@ function shellInstallerScript(params: {
   version: string
   downloadUrl?: string | null
   githubUrl?: string | null
+  githubFiles?: GitHubInstallFile[]
   selectedAgents: string[]
 }): string {
   const selectedAgents = params.selectedAgents.join(" ")
+  const githubFilesScript = (params.githubFiles || [])
+    .map((file) => `${file.path}\t${file.url}`)
+    .join("\n")
 
   return `#!/bin/sh
 set -eu
@@ -69,6 +201,7 @@ SKILL_VERSION=${shellQuote(params.version)}
 PACKAGE_URL=${shellQuote(params.downloadUrl || "")}
 GITHUB_URL=${shellQuote(params.githubUrl || "")}
 SELECTED_AGENTS=${shellQuote(selectedAgents)}
+GITHUB_FILES=${shellQuote(githubFilesScript)}
 
 agent_dir() {
   case "$1" in
@@ -116,28 +249,19 @@ download_zip_package() {
 
 download_github_package() {
   require_cmd curl
-  require_cmd tar
-
-  repo="$(printf '%s' "$GITHUB_URL" | sed -E 's#.*github.com/([^/]+/[^/#?]+).*#\\1#')"
-  repo="\${repo%.git}"
-  subpath="$(printf '%s' "$GITHUB_URL" | sed -nE 's#.*github.com/[^/]+/[^/]+/tree/[^/]+/(.*)#\\1#p')"
-
-  if [ -z "$repo" ] || [ "$repo" = "$GITHUB_URL" ]; then
-    echo "Cannot parse GitHub URL: $GITHUB_URL" >&2
+  if [ -z "$GITHUB_FILES" ]; then
+    echo "No GitHub file list is available for $SKILL_NAME. Refusing to download the full repository." >&2
     exit 1
   fi
 
-  archive="$TMP_DIR/archive.tar.gz"
-  if ! curl -fL "https://github.com/$repo/archive/refs/heads/main.tar.gz" -o "$archive"; then
-    curl -fL "https://github.com/$repo/archive/refs/heads/master.tar.gz" -o "$archive"
-  fi
-  tar -xzf "$archive" -C "$TMP_DIR"
-
-  root_dir="$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d ! -name extract | head -n 1)"
-  SRC_DIR="$root_dir"
-  if [ -n "$subpath" ]; then
-    SRC_DIR="$root_dir/$subpath"
-  fi
+  SRC_DIR="$TMP_DIR/github"
+  mkdir -p "$SRC_DIR"
+  printf '%s\\n' "$GITHUB_FILES" | while IFS='	' read -r rel_path raw_url; do
+    [ -n "$rel_path" ] || continue
+    target="$SRC_DIR/$rel_path"
+    mkdir -p "$(dirname "$target")"
+    curl -fsSL "$raw_url" -o "$target"
+  done
 }
 
 TMP_DIR="$(mktemp -d)"
@@ -336,12 +460,17 @@ export async function GET(
     if (!scraped.githubUrl) {
       return NextResponse.json({ error: "该 Skill 暂无可安装的 GitHub 地址" }, { status: 404 })
     }
+    const githubInstall = await resolveGitHubInstallFiles(scraped.githubUrl)
+    if (githubInstall.error || !githubInstall.files) {
+      return NextResponse.json({ error: githubInstall.error || "GitHub 安装文件解析失败" }, { status: 400 })
+    }
     return new NextResponse(
       shellInstallerScript({
         name: scraped.name,
         slug: scraped.slug,
         version: scraped.version || "latest",
         githubUrl: scraped.githubUrl,
+        githubFiles: githubInstall.files,
         selectedAgents,
       }),
       {
