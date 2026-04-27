@@ -47,7 +47,14 @@ describe('validateSkillMd', () => {
     expect(missingFields).toContain('description');
     expect(missingFields).toContain('author');
     expect(missingFields).toContain('category');
-    expect(missingFields).toContain('supportedAgents');
+    expect(missingFields).not.toContain('supportedAgents');
+  });
+
+  it('缺少 supportedAgents 时应按通用 Skill 通过验证', () => {
+    const content = validContent.replace('\nsupportedAgents: [CLAUDE, CODEX]', '');
+    const result = validateSkillMd(content);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
   });
 
   it('无效 semver 版本应返回错误', () => {

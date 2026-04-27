@@ -13,7 +13,6 @@ version: 1.0.0
 description: A short description of the skill
 author: your-name
 category: coding
-supportedAgents: [CLAUDE, CODEX]
 ---
 
 # My Skill
@@ -21,7 +20,7 @@ supportedAgents: [CLAUDE, CODEX]
 Describe what the skill does, when to use it, and any setup required.
 ```
 
-## Required Frontmatter
+## Frontmatter Fields
 
 | Field | Required | Example | Notes |
 | --- | --- | --- | --- |
@@ -30,9 +29,9 @@ Describe what the skill does, when to use it, and any setup required.
 | `description` | Yes | `Generate release notes` | Short summary |
 | `author` | Yes | `alice` | Display author |
 | `category` | Yes | `coding` | Category slug |
-| `supportedAgents` | Yes | `[CLAUDE, CODEX]` | Supported agent list |
+| `supportedAgents` | No | `[CLAUDE, CODEX]` | Optional supported agent list. Omit it for a universal skill. |
 
-Supported agent values:
+Optional supported agent values:
 
 - `CLAUDE`
 - `CODEX`

@@ -71,7 +71,7 @@ const missingFieldsArb = fc
   .tuple(
     validNameArb, validSemverArb, nonEmptyTextArb, nonEmptyTextArb, nonEmptyTextArb,
     validAgentsArb, bodyArb,
-    fc.subarray(['name', 'version', 'description', 'author', 'category', 'supportedAgents'], { minLength: 1 }),
+    fc.subarray(['name', 'version', 'description', 'author', 'category'], { minLength: 1 }),
   )
   .map(([name, version, description, author, category, agents, body, fieldsToRemove]) => {
     const all: Record<string, string> = {

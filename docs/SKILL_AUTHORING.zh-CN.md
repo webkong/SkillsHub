@@ -11,7 +11,6 @@ version: 1.0.0
 description: A short description of the skill
 author: your-name
 category: coding
-supportedAgents: [CLAUDE, CODEX]
 ---
 
 # My Skill
@@ -19,7 +18,7 @@ supportedAgents: [CLAUDE, CODEX]
 Describe what the skill does, when to use it, and any setup required.
 ```
 
-## 必填 frontmatter
+## frontmatter 字段
 
 | 字段 | 必填 | 示例 | 说明 |
 | --- | --- | --- | --- |
@@ -28,9 +27,9 @@ Describe what the skill does, when to use it, and any setup required.
 | `description` | 是 | `Generate release notes` | 简短描述 |
 | `author` | 是 | `alice` | 展示作者 |
 | `category` | 是 | `coding` | 分类 slug |
-| `supportedAgents` | 是 | `[CLAUDE, CODEX]` | 支持的 Agent |
+| `supportedAgents` | 否 | `[CLAUDE, CODEX]` | 可选的 Agent 列表。不填写表示通用 Skill。 |
 
-支持的 Agent 值：
+可选的 Agent 值：
 
 - `CLAUDE`
 - `CODEX`

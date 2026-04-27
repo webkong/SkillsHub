@@ -84,17 +84,23 @@ export function SkillCard({ skill, variant = "grid" }: SkillCardProps) {
 
         {/* Agent 标签 */}
         <div className="flex flex-wrap gap-1.5">
-          {skill.supportedAgents.map((agent) => (
-            <span
-              key={agent}
-              className={cn(
-                "px-2 py-0.5 rounded text-xs font-mono",
-                agentColors[agent]
-              )}
-            >
-              {agent.charAt(0) + agent.slice(1).toLowerCase()}
+          {skill.supportedAgents.length > 0 ? (
+            skill.supportedAgents.map((agent) => (
+              <span
+                key={agent}
+                className={cn(
+                  "px-2 py-0.5 rounded text-xs font-mono",
+                  agentColors[agent]
+                )}
+              >
+                {agent.charAt(0) + agent.slice(1).toLowerCase()}
+              </span>
+            ))
+          ) : (
+            <span className="px-2 py-0.5 rounded text-xs font-mono bg-muted text-muted-foreground">
+              Universal
             </span>
-          ))}
+          )}
         </div>
 
         {/* 统计信息 */}

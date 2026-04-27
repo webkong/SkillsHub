@@ -14,7 +14,7 @@ export interface ValidationResult {
 
 const VALID_AGENT_TYPES = ['CLAUDE', 'CODEX', 'GEMINI', 'COPILOT', 'CUSTOM'] as const;
 
-const REQUIRED_FIELDS = ['name', 'version', 'description', 'author', 'category', 'supportedAgents'] as const;
+const REQUIRED_FIELDS = ['name', 'version', 'description', 'author', 'category'] as const;
 
 const SEMVER_REGEX = /^\d+\.\d+\.\d+$/;
 
