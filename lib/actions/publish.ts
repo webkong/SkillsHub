@@ -74,6 +74,35 @@ export async function updateSkillVisibility(
   return { success: true };
 }
 
+export async function deleteUnpublishedSkill(
+  skillId: string
+): Promise<{ success?: boolean; error?: string }> {
+  const session = await auth();
+  if (!session?.user?.id) return { error: "请先登录" };
+
+  const role = (session.user as unknown as { role: string }).role ?? "USER";
+  if (role !== "DEVELOPER" && role !== "ADMIN") {
+    return { error: "需要 Developer 或 Admin 角色" };
+  }
+
+  const skill = await prisma.skill.findUnique({
+    where: { id: skillId },
+    select: { authorId: true, isPublished: true },
+  });
+  if (!skill) return { error: "Skill 不存在" };
+  if (skill.authorId !== session.user.id) return { error: "无权删除此 Skill" };
+  if (skill.isPublished) return { error: "已发布的 Skill 不能删除，请先停止发布或保留记录" };
+
+  await prisma.$transaction(async (tx) => {
+    await tx.stackItem.deleteMany({ where: { skillId } });
+    await tx.skill.delete({ where: { id: skillId } });
+  });
+
+  revalidatePath("/dashboard/skills");
+  revalidatePath("/");
+  return { success: true };
+}
+
 interface PublishResult {
   success?: boolean;
   skillId?: string;

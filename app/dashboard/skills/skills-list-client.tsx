@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useTransition } from "react"
-import { toggleSkillPublish, updateSkillVisibility } from "@/lib/actions/publish"
+import { deleteUnpublishedSkill, toggleSkillPublish, updateSkillVisibility } from "@/lib/actions/publish"
 import { cn } from "@/lib/utils"
 
 interface SkillItem {
@@ -55,6 +55,18 @@ export function SkillsListClient({ skills, currentStatus }: Props) {
   async function handleVisibility(skillId: string, visibility: "PRIVATE" | "PUBLIC") {
     startTransition(async () => {
       const result = await updateSkillVisibility(skillId, visibility)
+      if (result.error) alert(result.error)
+      router.refresh()
+    })
+  }
+
+  async function handleDelete(skill: SkillItem) {
+    if (skill.isPublished) return
+    const confirmed = window.confirm(`确认删除未发布的 Skill：${skill.name}？此操作不可恢复。`)
+    if (!confirmed) return
+
+    startTransition(async () => {
+      const result = await deleteUnpublishedSkill(skill.id)
       if (result.error) alert(result.error)
       router.refresh()
     })
@@ -167,6 +179,15 @@ export function SkillsListClient({ skills, currentStatus }: Props) {
                 >
                   编辑
                 </Link>
+                {!skill.isPublished && (
+                  <button
+                    onClick={() => handleDelete(skill)}
+                    disabled={isPending}
+                    className="rounded border border-destructive/50 px-2 py-0.5 font-mono text-xs text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
+                  >
+                    删除
+                  </button>
+                )}
               </div>
             </div>
           ))}
