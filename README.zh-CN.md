@@ -139,6 +139,14 @@ pnpm exec prisma db push
 pnpm exec prisma db seed
 ```
 
+`db:seed` 会同时执行旧数据命名空间回填。旧版本升级后请运行这两个命令一次，让历史 Skill 获得 `@username/skill` 路径，并保持已发布 Skill 的公开可见状态。
+
+如果只是升级旧数据库，也可以直接执行：
+
+```bash
+pnpm run db:upgrade
+```
+
 ### 6. 启动应用
 
 ```bash

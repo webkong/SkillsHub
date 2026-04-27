@@ -254,6 +254,14 @@ pnpm exec prisma db push
 pnpm exec prisma db seed
 ```
 
+seed 命令也会执行历史数据命名空间回填。旧版本升级时，请先运行 `pnpm exec prisma db push`，再运行 `pnpm exec prisma db seed`，为已有用户生成不可变用户名，并为已有 Skill 补齐 namespace 与 visibility。
+
+也可以直接运行组合升级命令：
+
+```bash
+pnpm run db:upgrade
+```
+
 打开 Prisma Studio：
 
 ```bash

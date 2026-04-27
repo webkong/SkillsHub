@@ -83,7 +83,7 @@ fi
 
 if [ "${RUN_DB_MIGRATIONS:-true}" = "true" ]; then
   echo "> Running Prisma migrations and seed"
-  pnpm exec prisma db push
+  pnpm exec prisma db push --accept-data-loss
   pnpm exec prisma db seed
 fi
 

@@ -270,6 +270,14 @@ Seed category data:
 pnpm exec prisma db seed
 ```
 
+The seed command also runs the legacy namespace backfill. For upgrades from older releases, run `pnpm exec prisma db push` first, then `pnpm exec prisma db seed` so existing users receive immutable usernames and existing skills receive namespaces plus visibility values.
+
+You can also run the combined upgrade command:
+
+```bash
+pnpm run db:upgrade
+```
+
 Open Prisma Studio:
 
 ```bash

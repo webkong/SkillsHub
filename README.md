@@ -139,6 +139,14 @@ pnpm exec prisma db push
 pnpm exec prisma db seed
 ```
 
+`db:seed` also runs the namespace backfill for existing databases. If you upgrade an old deployment after pulling new code, run both commands once so legacy skills receive `@username/skill` namespaces and published skills keep public visibility.
+
+For upgrade-only runs, you can use:
+
+```bash
+pnpm run db:upgrade
+```
+
 ### 6. Run the app
 
 ```bash

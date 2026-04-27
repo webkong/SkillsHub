@@ -23,7 +23,7 @@ RUN corepack enable pnpm
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json pnpm-lock.yaml prisma.config.ts tsconfig.json ./
 COPY prisma ./prisma
-CMD ["sh", "-c", "pnpm exec prisma db push && pnpm exec prisma db seed"]
+CMD ["sh", "-c", "pnpm exec prisma db push --accept-data-loss && pnpm exec prisma db seed"]
 
 FROM base AS runner
 WORKDIR /app
