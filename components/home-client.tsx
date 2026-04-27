@@ -49,9 +49,9 @@ function formatNum(n: number): string {
 function SkillCard({ skill }: { skill: ScrapedSkillData }) {
   const { locale, t } = useI18n()
   const desc = locale === "zh" ? (skill.descriptionZh || skill.description) : skill.description
-  const author = skill.author?.replace(/^@/, "") || "unknown"
+  const author = skill.author?.replace(/^@/, "") || "default"
   return (
-    <a href={skillUrl(skill.author, skill.slug)}
+    <a href={skillUrl(author, skill.slug)}
       className="rounded border border-border bg-card overflow-hidden hover:border-primary/50 transition-colors block">
       <div className="flex items-center gap-2 px-4 py-2 border-b border-border bg-muted/50">
         <span className="w-2.5 h-2.5 rounded-full bg-[#28c840] shrink-0" />

@@ -16,7 +16,7 @@ export function validateNamespace(input: string): string | null {
   if (!NAMESPACE_PATTERN.test(normalized)) {
     return "只能使用 3-31 位小写字母、数字和连字符，且必须以字母开头"
   }
-  if (["admin", "api", "auth", "dashboard", "skills", "skill", "publish", "search", "categories"].includes(normalized)) {
+  if (["admin", "api", "auth", "dashboard", "skills", "skill", "publish", "search", "categories", "default"].includes(normalized)) {
     return "该命名空间为系统保留名称"
   }
   return null

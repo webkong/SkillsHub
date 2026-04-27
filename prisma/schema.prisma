@@ -102,7 +102,7 @@ model Skill {
   id              String                       @id @default(cuid())
   name            String
   slug            String
-  namespace       String                       @default("unknown")
+  namespace       String                       @default("default")
   visibility      SkillVisibility              @default(PRIVATE)
   description     String
   content         String

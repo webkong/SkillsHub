@@ -65,6 +65,7 @@ export default async function Home() {
       _count: { skills: c._count.scrapedSkills },
     }))
     featuredSkills = featured
+    featuredSkills = featured.map((skill) => ({ ...skill, author: "@default" }))
     hotSkills = [
       ...publicUserSkills.map((s) => ({
         id: s.id,
@@ -81,7 +82,7 @@ export default async function Home() {
         githubUrl: null,
         category: s.category,
       })),
-      ...hot,
+      ...hot.map((skill) => ({ ...skill, author: "@default" })),
     ].slice(0, 12)
   } catch (err) {
     console.error("[home] Error:", err)

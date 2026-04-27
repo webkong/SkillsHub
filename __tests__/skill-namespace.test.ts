@@ -11,6 +11,7 @@ describe("skill namespace helpers", () => {
     expect(validateNamespace("ab")).toBeTruthy()
     expect(validateNamespace("1team")).toBeTruthy()
     expect(validateNamespace("api")).toBeTruthy()
+    expect(validateNamespace("default")).toBeTruthy()
     expect(validateNamespace("valid-team")).toBeNull()
   })
 })

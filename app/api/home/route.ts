@@ -98,7 +98,7 @@ export async function GET() {
         ...c,
         skillCount: c._count.scrapedSkills,
       })),
-      featuredSkills,
+      featuredSkills: featuredSkills.map((skill) => ({ ...skill, author: "@default" })),
       hotSkills: [
         ...publicUserSkills.map((s) => ({
           id: s.id,
@@ -115,7 +115,7 @@ export async function GET() {
           githubUrl: null,
           category: s.category,
         })),
-        ...hotSkills,
+        ...hotSkills.map((skill) => ({ ...skill, author: "@default" })),
       ].slice(0, 12),
     });
   } catch (err) {

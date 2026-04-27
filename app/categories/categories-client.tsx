@@ -118,11 +118,11 @@ export function CategoriesClient({ categories, skills, total, currentSort, curre
           <div className="rounded border border-border bg-card overflow-hidden">
             {skills.map((skill) => {
               const desc = locale === "zh" ? (skill.descriptionZh || skill.description) : skill.description
-              const author = skill.author?.replace(/^@/, "") || "unknown"
+              const author = skill.author?.replace(/^@/, "") || "default"
               return (
                 <a
                   key={skill.id}
-                  href={skillUrl(skill.author, skill.slug)}
+                  href={skillUrl(author, skill.slug)}
                   className="flex items-center gap-4 px-4 py-3 border-b border-border last:border-b-0 transition-colors hover:bg-muted/50"
                 >
                   <div className="flex-1 min-w-0">

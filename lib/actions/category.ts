@@ -77,7 +77,7 @@ export async function getCategorySkills(
     }),
   ]);
 
-  return { skills, total };
+  return { skills: skills.map((skill) => ({ ...skill, author: "@default" })), total };
 }
 
 export async function getAllSkills(
@@ -109,5 +109,5 @@ export async function getAllSkills(
     prisma.scrapedSkill.count({ where: { isPublished: true } }),
   ]);
 
-  return { skills, total };
+  return { skills: skills.map((skill) => ({ ...skill, author: "@default" })), total };
 }

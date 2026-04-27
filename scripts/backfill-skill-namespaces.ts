@@ -12,7 +12,11 @@ const RESERVED = new Set([
   "publish",
   "search",
   "categories",
+  "default",
 ])
+
+const DEFAULT_SKILL_NAMESPACE = "default"
+const resetLegacySkillsToDefault = process.env.RESET_LEGACY_SKILLS_TO_DEFAULT === "true"
 
 function normalizeNamespace(input: string): string {
   return input
@@ -25,11 +29,6 @@ function normalizeNamespace(input: string): string {
 
 function isValidNamespace(input: string): boolean {
   return /^[a-z][a-z0-9-]{2,30}$/.test(input) && !RESERVED.has(input)
-}
-
-function fallbackNamespace(id: string): string {
-  const suffix = id.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(-10) || "user"
-  return `user-${suffix}`.slice(0, 31)
 }
 
 async function uniqueNamespace(base: string, used: Set<string>): Promise<string> {
@@ -87,7 +86,7 @@ async function main() {
     }
 
     const emailPrefix = user.email.split("@")[0] || ""
-    const base = normalizeNamespace(user.name || emailPrefix) || fallbackNamespace(user.id)
+    const base = normalizeNamespace(user.name || emailPrefix) || `user-${user.id.slice(-10)}`
     const username = await uniqueNamespace(base, used)
     await prisma.user.update({
       where: { id: user.id },
@@ -105,15 +104,21 @@ async function main() {
       authorId: true,
       isPublished: true,
       visibility: true,
+      groupId: true,
     },
     orderBy: { createdAt: "asc" },
   })
 
   let skillsUpdated = 0
   for (const skill of skills) {
-    const namespace = skill.namespace && skill.namespace !== "unknown"
-      ? skill.namespace
-      : userNamespaces.get(skill.authorId) || fallbackNamespace(skill.authorId)
+    const userNamespace = userNamespaces.get(skill.authorId)
+    const namespace = resetLegacySkillsToDefault && !skill.groupId
+      ? DEFAULT_SKILL_NAMESPACE
+      : skill.namespace && skill.namespace !== "unknown"
+        ? skill.namespace
+        : skill.groupId
+          ? skill.namespace || userNamespace || DEFAULT_SKILL_NAMESPACE
+          : DEFAULT_SKILL_NAMESPACE
     const visibility = skill.isPublished ? "PUBLIC" : "PRIVATE"
 
     if (skill.namespace !== namespace || skill.visibility !== visibility) {

@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
       name: s.name,
       slug: s.slug,
       description: s.descriptionZh || s.description,
-      author: s.author?.replace(/^@/, "") || "unknown",
+      author: "default",
       version: s.version,
       downloads: s.downloads,
       stars: s.stars,
