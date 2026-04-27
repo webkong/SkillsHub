@@ -101,7 +101,6 @@ export default function NewSkillPage() {
           skillId?: string
           error?: string
           validationErrors?: { field: string; message: string }[]
-          securityFindings?: { name: string; detail?: string }[]
         }
         if (xhr.status === 200 && data.success) {
           setSuccess(true)
@@ -109,15 +108,10 @@ export default function NewSkillPage() {
           return
         }
 
-        const validationDetails = data.validationErrors
+        const details = data.validationErrors
           ?.slice(0, 3)
           .map((err) => `[${err.field}] ${err.message}`)
           .join("；")
-        const securityDetails = data.securityFindings
-          ?.slice(0, 3)
-          .map((finding) => `[${finding.name}] ${finding.detail || "未通过"}`)
-          .join("；")
-        const details = validationDetails || securityDetails
         setError(details ? `${data.error || "发布失败"}：${details}` : data.error || "发布失败")
       } catch {
         setError("发布失败")

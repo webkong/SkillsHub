@@ -87,7 +87,12 @@ interface PublishResult {
  */
 export async function publishSkill(
   content: string,
-  options: { visibility?: SkillVisibility; namespaceType?: "user" | "group"; groupId?: string | null } = {}
+  options: {
+    visibility?: SkillVisibility;
+    namespaceType?: "user" | "group";
+    groupId?: string | null;
+    blockHighRisk?: boolean;
+  } = {}
 ): Promise<PublishResult> {
   const session = await auth();
   if (!session?.user?.id) {
@@ -117,6 +122,7 @@ export async function publishSkill(
 
   const slug = generateSlug(name);
   const visibility = options.visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE";
+  const blockHighRisk = options.blockHighRisk !== false;
   const namespaceResult = await resolvePublishNamespace(userId, {
     namespaceType: options.namespaceType || "user",
     groupId: options.groupId,
@@ -197,8 +203,8 @@ export async function publishSkill(
     // 事务完成后执行安全扫描
     const scanResult = await performSecurityScan(skill.skill.id, skill.versionId, content);
 
-    // 高风险时返回警告
-    if (scanResult.riskLevel === "HIGH") {
+    // Monaco/手工发布沿用阻断策略；zip 上传仅记录扫描报告，失败只反馈 Skill 规范问题。
+    if (blockHighRisk && scanResult.riskLevel === "HIGH") {
       revalidatePath("/publish");
       return {
         error: "安全扫描检测到高风险项，发布已阻止，请修复后重新提交",
