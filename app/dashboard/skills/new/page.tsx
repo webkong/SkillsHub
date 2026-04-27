@@ -101,6 +101,7 @@ export default function NewSkillPage() {
           skillId?: string
           error?: string
           validationErrors?: { field: string; message: string }[]
+          securityFindings?: { name: string; detail?: string }[]
         }
         if (xhr.status === 200 && data.success) {
           setSuccess(true)
@@ -108,10 +109,15 @@ export default function NewSkillPage() {
           return
         }
 
-        const details = data.validationErrors
+        const validationDetails = data.validationErrors
           ?.slice(0, 3)
           .map((err) => `[${err.field}] ${err.message}`)
           .join("；")
+        const securityDetails = data.securityFindings
+          ?.slice(0, 3)
+          .map((finding) => `[${finding.name}] ${finding.detail || "未通过"}`)
+          .join("；")
+        const details = validationDetails || securityDetails
         setError(details ? `${data.error || "发布失败"}：${details}` : data.error || "发布失败")
       } catch {
         setError("发布失败")
@@ -168,42 +174,44 @@ export default function NewSkillPage() {
           <div className="flex-1 min-h-0 bg-card p-4 space-y-4 overflow-auto">
             <div className="rounded border border-border bg-background p-4">
               <div className="grid gap-3">
-                <div>
-                  <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Visibility</label>
-                  <div className="grid grid-cols-2 gap-2 rounded border border-border bg-muted/30 p-1 font-mono text-sm">
-                    <button
-                      type="button"
-                      onClick={() => setVisibility("PRIVATE")}
-                      className={`rounded px-3 py-2 transition-colors ${visibility === "PRIVATE" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                    >
-                      私有
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setVisibility("PUBLIC")}
-                      className={`rounded px-3 py-2 transition-colors ${visibility === "PUBLIC" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                    >
-                      公开
-                    </button>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Visibility</label>
+                    <div className="grid grid-cols-2 gap-2 rounded border border-border bg-muted/30 p-1 font-mono text-sm">
+                      <button
+                        type="button"
+                        onClick={() => setVisibility("PRIVATE")}
+                        className={`rounded px-3 py-2 transition-colors ${visibility === "PRIVATE" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                      >
+                        私有
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVisibility("PUBLIC")}
+                        className={`rounded px-3 py-2 transition-colors ${visibility === "PUBLIC" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                      >
+                        公开
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Namespace</label>
-                  <div className="grid grid-cols-2 gap-2 rounded border border-border bg-muted/30 p-1 font-mono text-sm">
-                    <button
-                      type="button"
-                      onClick={() => setNamespaceType("user")}
-                      className={`rounded px-3 py-2 transition-colors ${namespaceType === "user" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                    >
-                      @{namespaceInfo.username || "未设置"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNamespaceType("group")}
-                      className={`rounded px-3 py-2 transition-colors ${namespaceType === "group" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                    >
-                      分组
-                    </button>
+                  <div>
+                    <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Namespace</label>
+                    <div className="grid grid-cols-2 gap-2 rounded border border-border bg-muted/30 p-1 font-mono text-sm">
+                      <button
+                        type="button"
+                        onClick={() => setNamespaceType("user")}
+                        className={`rounded px-3 py-2 transition-colors ${namespaceType === "user" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                      >
+                        @{namespaceInfo.username || "未设置"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNamespaceType("group")}
+                        className={`rounded px-3 py-2 transition-colors ${namespaceType === "group" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                      >
+                        分组
+                      </button>
+                    </div>
                   </div>
                 </div>
                 {namespaceType === "group" && (

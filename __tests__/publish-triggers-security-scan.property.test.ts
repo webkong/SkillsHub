@@ -87,6 +87,24 @@ const anySkillContentArb = fc.oneof(
 // ─── Tests ────────────────────────────────────────────
 
 describe("Feature: skillshub, Property 14: 发布触发安全扫描", () => {
+  it("普通说明文字中的风险关键词不应被当作高风险代码", () => {
+    const content = [
+      "---",
+      "name: safe-doc",
+      "version: 1.0.0",
+      "description: document safe shell behavior",
+      "---",
+      "",
+      "# Safe docs",
+      "",
+      "This skill explains how to review exec, subprocess, and npm install usage safely.",
+    ].join("\n");
+
+    const result = scanSkillContent(content);
+    expect(result.riskLevel).toBe("LOW");
+    expect(result.passed).toBe(true);
+  });
+
   it("scanSkillContent 对任意内容始终返回包含 riskLevel、passed 和非空 findings 的扫描结果", () => {
     fc.assert(
       fc.property(anySkillContentArb, (content) => {

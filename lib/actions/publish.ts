@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { validateSkillMd } from "@/lib/validators";
 import { generateEmbedding } from "@/lib/search";
 import { performSecurityScan } from "@/lib/security";
+import type { SecurityFinding } from "@/lib/security";
 import { parseFrontmatterFields, parseAgentList, generateSlug } from "@/lib/skill-utils";
 import { resolvePublishNamespace } from "@/lib/skill-namespace";
 import type { SkillVisibility } from "@prisma/client";
@@ -78,6 +79,7 @@ interface PublishResult {
   skillId?: string;
   error?: string;
   validationErrors?: { line: number; field: string; message: string; suggestion?: string }[];
+  securityFindings?: SecurityFinding[];
 }
 
 /**
@@ -198,7 +200,10 @@ export async function publishSkill(
     // 高风险时返回警告
     if (scanResult.riskLevel === "HIGH") {
       revalidatePath("/publish");
-      return { error: "安全扫描检测到高风险项，发布已阻止，请修复后重新提交" };
+      return {
+        error: "安全扫描检测到高风险项，发布已阻止，请修复后重新提交",
+        securityFindings: scanResult.findings.filter((finding) => !finding.passed),
+      };
     }
 
     // 安全扫描通过，设为已发布

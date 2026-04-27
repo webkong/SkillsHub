@@ -90,7 +90,10 @@ export async function POST(req: NextRequest) {
       )
     }
     if (publishResult.error || !publishResult.skillId) {
-      return NextResponse.json({ error: publishResult.error || "发布失败" }, { status: 400 })
+      return NextResponse.json(
+        { error: publishResult.error || "发布失败", securityFindings: publishResult.securityFindings },
+        { status: 400 }
+      )
     }
 
     const activeVersion = await prisma.skillVersion.findFirst({

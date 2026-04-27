@@ -122,7 +122,7 @@ function extractCodeBlocks(content: string): string {
     blocks.push(match[0]);
   }
 
-  return blocks.length > 0 ? blocks.join("\n") : content;
+  return blocks.join("\n");
 }
 
 /**
