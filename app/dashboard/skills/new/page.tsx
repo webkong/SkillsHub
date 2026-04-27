@@ -201,57 +201,6 @@ export default function NewSkillPage() {
                 <p>✓ 文件大小 ≤50MB，解压后体积 ≤100MB</p>
               </div>
 
-              <div className="space-y-3 rounded border border-border bg-background p-3 text-xs">
-                <p className="text-foreground">发布设置</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setVisibility("PRIVATE")}
-                    className={`rounded border px-3 py-2 text-left font-mono ${visibility === "PRIVATE" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
-                  >
-                    私有
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setVisibility("PUBLIC")}
-                    className={`rounded border px-3 py-2 text-left font-mono ${visibility === "PUBLIC" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
-                  >
-                    公开
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setNamespaceType("user")}
-                    className={`rounded border px-3 py-2 text-left font-mono ${namespaceType === "user" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
-                  >
-                    @{namespaceInfo.username || "未设置"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setNamespaceType("group")}
-                    className={`rounded border px-3 py-2 text-left font-mono ${namespaceType === "group" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
-                  >
-                    分组
-                  </button>
-                </div>
-                {namespaceType === "group" && (
-                  <select
-                    value={groupId}
-                    onChange={(e) => setGroupId(e.target.value)}
-                    className="w-full rounded border border-border bg-card px-3 py-2 font-mono"
-                  >
-                    <option value="">选择分组</option>
-                    {namespaceInfo.groups.map((group) => (
-                      <option key={group.id} value={group.id}>@{group.slug} · {group.name}</option>
-                    ))}
-                  </select>
-                )}
-                {!namespaceInfo.username && (
-                  <p className="text-destructive">发布前请先在用户设置中设置 Skill 路径用户名。</p>
-                )}
-              </div>
-
               {selectedFile && (
                 <div className="rounded border border-border bg-background p-3">
                   <p className="text-xs text-muted-foreground">当前文件</p>
@@ -265,14 +214,65 @@ export default function NewSkillPage() {
       </div>
 
       <div className="flex items-center gap-3 border-t border-border px-4 py-2.5 bg-card">
+        <div className="flex items-center gap-1 rounded border border-border bg-background p-1 font-mono text-xs">
+          <button
+            type="button"
+            onClick={() => setVisibility("PRIVATE")}
+            className={`rounded px-2 py-1 ${visibility === "PRIVATE" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+          >
+            私有
+          </button>
+          <button
+            type="button"
+            onClick={() => setVisibility("PUBLIC")}
+            className={`rounded px-2 py-1 ${visibility === "PUBLIC" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+          >
+            公开
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1 rounded border border-border bg-background p-1 font-mono text-xs">
+          <button
+            type="button"
+            onClick={() => setNamespaceType("user")}
+            className={`rounded px-2 py-1 ${namespaceType === "user" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+          >
+            @{namespaceInfo.username || "未设置"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setNamespaceType("group")}
+            className={`rounded px-2 py-1 ${namespaceType === "group" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
+          >
+            分组
+          </button>
+        </div>
+
+        {namespaceType === "group" && (
+          <select
+            value={groupId}
+            onChange={(e) => setGroupId(e.target.value)}
+            className="rounded border border-border bg-muted px-2 py-1.5 font-mono text-xs text-foreground focus:outline-none focus:border-primary"
+          >
+            <option value="">选择分组</option>
+            {namespaceInfo.groups.map((group) => (
+              <option key={group.id} value={group.id}>@{group.slug} · {group.name}</option>
+            ))}
+          </select>
+        )}
+
         {error && (
           <span className="font-mono text-xs text-destructive">{error}</span>
+        )}
+
+        {!namespaceInfo.username && !error && (
+          <span className="font-mono text-xs text-destructive">发布前请先设置 Skill 路径用户名</span>
         )}
 
         {success && (
           <span className="font-mono text-xs text-primary">✓ 发布成功！正在跳转...</span>
         )}
-        {!error && !success && (
+        {!error && !success && namespaceInfo.username && (
           <span className="font-mono text-xs text-muted-foreground">等待上传 zip 包</span>
         )}
 

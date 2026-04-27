@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { updateProfile, changePassword, createSkillGroup } from "@/lib/actions/profile"
 
 interface ProfileClientProps {
@@ -15,6 +16,7 @@ interface ProfileClientProps {
 }
 
 export function ProfileClient({ user }: ProfileClientProps) {
+  const router = useRouter()
   // Basic Info state
   const [name, setName] = useState(user.name ?? "")
   const [email, setEmail] = useState(user.email)
@@ -26,6 +28,7 @@ export function ProfileClient({ user }: ProfileClientProps) {
   const [groupDescription, setGroupDescription] = useState("")
   const [groupMsg, setGroupMsg] = useState<{ type: "success" | "error"; text: string } | null>(null)
   const [groupPending, startGroupTransition] = useTransition()
+  const [showGroupModal, setShowGroupModal] = useState(false)
 
   // Password state
   const [currentPassword, setCurrentPassword] = useState("")
@@ -55,6 +58,8 @@ export function ProfileClient({ user }: ProfileClientProps) {
         setGroupName("")
         setGroupSlug("")
         setGroupDescription("")
+        setShowGroupModal(false)
+        router.refresh()
       } else {
         setGroupMsg({ type: "error", text: result.error ?? "创建失败" })
       }
@@ -77,6 +82,7 @@ export function ProfileClient({ user }: ProfileClientProps) {
   }
 
   return (
+    <>
     <div className="space-y-8 max-w-xl">
       {/* Basic Info Section */}
       <div className="rounded border border-border bg-card p-6">
@@ -133,7 +139,21 @@ export function ProfileClient({ user }: ProfileClientProps) {
       </div>
 
       <div className="rounded border border-border bg-card p-6">
-        <h2 className="font-mono text-sm font-medium mb-4">Skill 分组</h2>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-mono text-sm font-medium">Skill 分组</h2>
+            <p className="mt-1 font-mono text-[11px] text-muted-foreground">分组用于发布 @group/skill 路径。</p>
+          </div>
+          <button
+            onClick={() => {
+              setGroupMsg(null)
+              setShowGroupModal(true)
+            }}
+            className="rounded border border-primary bg-primary/10 px-3 py-1.5 font-mono text-xs text-primary hover:bg-primary/20 transition-colors"
+          >
+            新建分组
+          </button>
+        </div>
         <div className="space-y-3">
           {user.skillGroups.length > 0 && (
             <div className="space-y-2">
@@ -148,44 +168,11 @@ export function ProfileClient({ user }: ProfileClientProps) {
               ))}
             </div>
           )}
-          <div className="grid gap-3">
-            <input
-              type="text"
-              value={groupName}
-              onChange={(e) => setGroupName(e.target.value)}
-              placeholder="分组名称"
-              className="w-full rounded border border-border bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-            <div className="flex items-center rounded border border-border bg-background focus-within:ring-1 focus-within:ring-primary">
-              <span className="px-3 font-mono text-sm text-muted-foreground">@</span>
-              <input
-                type="text"
-                value={groupSlug}
-                onChange={(e) => setGroupSlug(e.target.value)}
-                placeholder="group-name"
-                className="min-w-0 flex-1 bg-transparent px-0 py-2 pr-3 font-mono text-sm focus:outline-none"
-              />
+          {user.skillGroups.length === 0 && (
+            <div className="rounded border border-border bg-background p-4 text-center">
+              <p className="font-mono text-xs text-muted-foreground">暂无分组</p>
             </div>
-            <input
-              type="text"
-              value={groupDescription}
-              onChange={(e) => setGroupDescription(e.target.value)}
-              placeholder="分组描述（可选）"
-              className="w-full rounded border border-border bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-          </div>
-          {groupMsg && (
-            <p className={`font-mono text-xs ${groupMsg.type === "success" ? "text-green-500" : "text-destructive"}`}>
-              {groupMsg.text}
-            </p>
           )}
-          <button
-            onClick={handleCreateGroup}
-            disabled={groupPending}
-            className="rounded bg-primary px-4 py-2 font-mono text-xs text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
-          >
-            {groupPending ? "创建中..." : "新建分组"}
-          </button>
         </div>
       </div>
 
@@ -235,5 +222,87 @@ export function ProfileClient({ user }: ProfileClientProps) {
         </div>
       </div>
     </div>
+    {showGroupModal && (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
+        onClick={() => setShowGroupModal(false)}
+      >
+        <div
+          className="w-full max-w-md rounded border border-border bg-background shadow-2xl"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="flex items-center justify-between border-b border-border px-5 py-3">
+            <h3 className="font-mono text-sm text-foreground">新建 Skill 分组</h3>
+            <button
+              onClick={() => setShowGroupModal(false)}
+              className="font-mono text-xs text-muted-foreground hover:text-foreground"
+            >
+              关闭
+            </button>
+          </div>
+          <div className="space-y-4 p-5">
+            <div className="rounded border border-yellow-500/30 bg-yellow-500/10 p-3">
+              <p className="font-mono text-xs text-yellow-300">
+                分组一旦新建，路径不可修改，也不能删除。请确认名称和 @group 路径后再创建。
+              </p>
+            </div>
+            <div>
+              <label className="mb-1 block font-mono text-xs text-muted-foreground">分组名称</label>
+              <input
+                type="text"
+                value={groupName}
+                onChange={(e) => setGroupName(e.target.value)}
+                placeholder="分组名称"
+                className="w-full rounded border border-border bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-mono text-xs text-muted-foreground">分组路径</label>
+              <div className="flex items-center rounded border border-border bg-background focus-within:ring-1 focus-within:ring-primary">
+                <span className="px-3 font-mono text-sm text-muted-foreground">@</span>
+                <input
+                  type="text"
+                  value={groupSlug}
+                  onChange={(e) => setGroupSlug(e.target.value)}
+                  placeholder="group-name"
+                  className="min-w-0 flex-1 bg-transparent px-0 py-2 pr-3 font-mono text-sm focus:outline-none"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block font-mono text-xs text-muted-foreground">分组描述</label>
+              <input
+                type="text"
+                value={groupDescription}
+                onChange={(e) => setGroupDescription(e.target.value)}
+                placeholder="可选"
+                className="w-full rounded border border-border bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </div>
+            {groupMsg && (
+              <p className={`font-mono text-xs ${groupMsg.type === "success" ? "text-green-500" : "text-destructive"}`}>
+                {groupMsg.text}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
+            <button
+              onClick={() => setShowGroupModal(false)}
+              className="rounded border border-border px-4 py-2 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              取消
+            </button>
+            <button
+              onClick={handleCreateGroup}
+              disabled={groupPending}
+              className="rounded border border-primary bg-primary/10 px-4 py-2 font-mono text-xs text-primary hover:bg-primary/20 transition-colors disabled:opacity-50"
+            >
+              {groupPending ? "创建中..." : "确认新建"}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   )
 }
