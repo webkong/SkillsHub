@@ -56,3 +56,48 @@ export function generateSlug(name: string): string {
     .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-")
     .replace(/^-|-$/g, "");
 }
+
+export function upsertFrontmatterFields(content: string, updates: Record<string, string>): string {
+  const lines = content.split("\n");
+  const markerIndexes: number[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim() === "---") markerIndexes.push(i);
+    if (markerIndexes.length === 2) break;
+  }
+
+  const entries = Object.entries(updates).filter(([, value]) => value.trim());
+  if (entries.length === 0) return content;
+
+  if (markerIndexes.length < 2) {
+    const frontmatter = [
+      "---",
+      ...entries.map(([key, value]) => `${key}: ${value}`),
+      "---",
+      "",
+    ];
+    return `${frontmatter.join("\n")}${content}`;
+  }
+
+  const [start, end] = markerIndexes;
+  const existing = new Set<string>();
+  const nextLines = [...lines];
+
+  for (let i = start + 1; i < end; i++) {
+    const colonIdx = nextLines[i].indexOf(":");
+    if (colonIdx === -1) continue;
+    const key = nextLines[i].slice(0, colonIdx).trim();
+    const value = updates[key];
+    if (value?.trim()) {
+      nextLines[i] = `${key}: ${value}`;
+      existing.add(key);
+    }
+  }
+
+  const missing = entries
+    .filter(([key]) => !existing.has(key))
+    .map(([key, value]) => `${key}: ${value}`);
+
+  nextLines.splice(end, 0, ...missing);
+  return nextLines.join("\n");
+}

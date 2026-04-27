@@ -26,12 +26,39 @@ export default function NewSkillPage() {
   const [namespaceType, setNamespaceType] = useState<"user" | "group">("user")
   const [groupId, setGroupId] = useState("")
   const [namespaceInfo, setNamespaceInfo] = useState<{ username: string | null; groups: { id: string; name: string; slug: string }[] }>({ username: null, groups: [] })
+  const [version, setVersion] = useState("1.0.0")
+  const [category, setCategory] = useState("tools")
+  const [customCategory, setCustomCategory] = useState("")
+  const [categories, setCategories] = useState<{ id: string; name: string; slug: string }[]>([])
+  const owner = namespaceType === "group"
+    ? namespaceInfo.groups.find((group) => group.id === groupId)?.slug || "选择分组"
+    : namespaceInfo.username || "未设置"
+  const effectiveCategory = category === "__custom__" ? customCategory.trim() : category
+  const categoryOptions = [
+    { id: "tools", slug: "tools", name: "Tools" },
+    ...categories.filter((cat) => cat.slug !== "tools"),
+  ]
 
   useEffect(() => {
     fetch("/api/skill-groups")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data) setNamespaceInfo({ username: data.username ?? null, groups: data.groups ?? [] })
+      })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    fetch("/api/home")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.categories) {
+          setCategories(data.categories.map((cat: { id: string; name: string; slug: string }) => ({
+            id: cat.id,
+            name: cat.name,
+            slug: cat.slug,
+          })))
+        }
       })
       .catch(() => {})
   }, [])
@@ -53,6 +80,8 @@ export default function NewSkillPage() {
     formData.append("file", file)
     formData.append("visibility", visibility)
     formData.append("namespaceType", namespaceType)
+    formData.append("version", version)
+    formData.append("category", effectiveCategory || "tools")
     if (namespaceType === "group") formData.append("groupId", groupId)
 
     const xhr = new XMLHttpRequest()
@@ -95,7 +124,7 @@ export default function NewSkillPage() {
     }
 
     xhr.send(formData)
-  }, [router, visibility, namespaceType, groupId])
+  }, [router, visibility, namespaceType, groupId, version, effectiveCategory])
 
   const handleDrop = useCallback((event: React.DragEvent) => {
     event.preventDefault()
@@ -142,13 +171,58 @@ export default function NewSkillPage() {
           <div className="px-3 py-1.5 border-b border-border bg-muted/30">
             <span className="font-mono text-xs text-muted-foreground">上传 zip 包</span>
           </div>
-          <div className="flex-1 min-h-0 bg-card p-4">
+          <div className="flex-1 min-h-0 bg-card p-4 space-y-4 overflow-auto">
+            <div className="rounded border border-border bg-background p-4">
+              <div className="grid gap-3">
+                <div>
+                  <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Owner</label>
+                  <div className="rounded border border-border bg-muted/40 px-3 py-2 font-mono text-sm text-foreground">
+                    @{owner}
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Version</label>
+                  <input
+                    type="text"
+                    value={version}
+                    onChange={(event) => setVersion(event.target.value)}
+                    placeholder="1.0.0"
+                    className="w-full rounded border border-border bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Category</label>
+                  <select
+                    value={category}
+                    onChange={(event) => setCategory(event.target.value)}
+                    className="w-full rounded border border-border bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    {categoryOptions.map((cat) => (
+                      <option key={cat.id} value={cat.slug}>{cat.slug} · {cat.name}</option>
+                    ))}
+                    <option value="__custom__">自定义分类</option>
+                  </select>
+                </div>
+                {category === "__custom__" && (
+                  <div>
+                    <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Custom Category</label>
+                    <input
+                      type="text"
+                      value={customCategory}
+                      onChange={(event) => setCustomCategory(event.target.value)}
+                      placeholder="my-category"
+                      className="w-full rounded border border-border bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
             <div
               onDragOver={(event) => { event.preventDefault(); setDragOver(true) }}
               onDragLeave={() => setDragOver(false)}
               onDrop={handleDrop}
               onClick={() => inputRef.current?.click()}
-              className={`flex h-full cursor-pointer flex-col items-center justify-center rounded border-2 border-dashed px-6 text-center transition-colors ${
+              className={`flex min-h-[260px] cursor-pointer flex-col items-center justify-center rounded border-2 border-dashed px-6 text-center transition-colors ${
                 dragOver
                   ? "border-primary bg-primary/5"
                   : "border-border bg-background hover:border-muted-foreground"

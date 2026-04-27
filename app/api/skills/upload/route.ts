@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
+import { auth } from "@/lib/auth"
 import { uploadSkillPackage } from "@/lib/skill-package-storage"
 import { publishSkill } from "@/lib/actions/publish"
-import { parseFrontmatterFields, generateSlug } from "@/lib/skill-utils"
-import { validateSkillZip } from "@/lib/skill-zip"
+import { parseFrontmatterFields, generateSlug, upsertFrontmatterFields } from "@/lib/skill-utils"
+import { rewriteSkillZipSkillMd, validateSkillZip } from "@/lib/skill-zip"
+import { resolvePublishNamespace } from "@/lib/skill-namespace"
 import type { SkillVisibility } from "@prisma/client"
 
 const MAX_SIZE = 50 * 1024 * 1024
@@ -17,6 +19,18 @@ export async function POST(req: NextRequest) {
     const visibility = formData.get("visibility") === "PUBLIC" ? "PUBLIC" : "PRIVATE"
     const namespaceType = formData.get("namespaceType") === "group" ? "group" : "user"
     const groupId = formData.get("groupId")?.toString() || null
+    const versionInput = formData.get("version")?.toString().trim() || "1.0.0"
+    const rawCategoryInput = formData.get("category")?.toString().trim() || "tools"
+    const categoryInput = generateSlug(rawCategoryInput) || "tools"
+    const session = await auth()
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "请先登录" }, { status: 401 })
+    }
+    const namespaceResult = await resolvePublishNamespace(session.user.id, { namespaceType, groupId })
+    if (namespaceResult.error || !namespaceResult.namespace) {
+      return NextResponse.json({ error: namespaceResult.error || "无法解析发布路径" }, { status: 400 })
+    }
+    const authorInput = namespaceResult.namespace
 
     if (!file) {
       return NextResponse.json({ error: "缺少 zip 文件" }, { status: 400 })
@@ -32,7 +46,7 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer())
-    const zipValidation = validateSkillZip(buffer)
+    const zipValidation = validateSkillZip(buffer, { validateSkillMdContent: false })
     if (!zipValidation.valid || !zipValidation.skillMdContent) {
       return NextResponse.json(
         {
@@ -42,13 +56,26 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       )
     }
+    if (!zipValidation.skillMdPath) {
+      return NextResponse.json(
+        { error: "Skill zip 校验失败", validationErrors: [{ field: "SKILL.md", message: "无法定位 SKILL.md" }] },
+        { status: 400 }
+      )
+    }
 
-    const fields = parseFrontmatterFields(zipValidation.skillMdContent)
+    const enrichedSkillMdContent = upsertFrontmatterFields(zipValidation.skillMdContent, {
+      version: versionInput,
+      author: authorInput,
+      category: categoryInput,
+    })
+
+    const fields = parseFrontmatterFields(enrichedSkillMdContent)
     const name = fields.name
     const version = fields.version
     const slug = generateSlug(name)
+    const packageBuffer = rewriteSkillZipSkillMd(buffer, zipValidation.skillMdPath, enrichedSkillMdContent)
 
-    const publishResult = await publishSkill(zipValidation.skillMdContent, {
+    const publishResult = await publishSkill(enrichedSkillMdContent, {
       visibility: visibility as SkillVisibility,
       namespaceType,
       groupId,
@@ -80,7 +107,7 @@ export async function POST(req: NextRequest) {
       skillSlug: `${activeVersion.skill.namespace}-${slug}`,
       version: activeVersion.version || version,
       fileName: `${slug}-${activeVersion.version || version}-${timestamp}.zip`,
-      content: buffer,
+      content: packageBuffer,
     })
 
     await prisma.skillVersion.update({

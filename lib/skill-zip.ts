@@ -29,6 +29,7 @@ interface CentralDirectoryEntry extends SkillZipEntry {
   method: number;
   flags: number;
   localHeaderOffset: number;
+  externalAttributes: number;
 }
 
 function error(field: string, message: string, suggestion?: string): ValidationError {
@@ -113,6 +114,7 @@ function parseCentralDirectory(buffer: Buffer): {
     const fileNameLength = buffer.readUInt16LE(offset + 28);
     const extraLength = buffer.readUInt16LE(offset + 30);
     const commentLength = buffer.readUInt16LE(offset + 32);
+    const externalAttributes = buffer.readUInt32LE(offset + 38);
     const localHeaderOffset = buffer.readUInt32LE(offset + 42);
     const fileNameStart = offset + 46;
     const fileNameEnd = fileNameStart + fileNameLength;
@@ -144,6 +146,7 @@ function parseCentralDirectory(buffer: Buffer): {
         method,
         flags,
         localHeaderOffset,
+        externalAttributes,
       });
     }
 
@@ -227,7 +230,112 @@ function readEntry(buffer: Buffer, entry: CentralDirectoryEntry): Buffer {
   throw new Error(`不支持的压缩方法 ${entry.method}: ${entry.path}`);
 }
 
-export function validateSkillZip(buffer: Buffer): SkillZipValidationResult {
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let j = 0; j < 8; j++) {
+      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buffer: Buffer): number {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc = CRC32_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function zipLocalHeader(path: string, content: Buffer): Buffer {
+  const name = Buffer.from(path, "utf8");
+  const header = Buffer.alloc(30);
+  header.writeUInt32LE(LOCAL_FILE_SIGNATURE, 0);
+  header.writeUInt16LE(20, 4);
+  header.writeUInt16LE(0x0800, 6);
+  header.writeUInt16LE(0, 8);
+  header.writeUInt16LE(0, 10);
+  header.writeUInt16LE(0, 12);
+  header.writeUInt32LE(crc32(content), 14);
+  header.writeUInt32LE(content.length, 18);
+  header.writeUInt32LE(content.length, 22);
+  header.writeUInt16LE(name.length, 26);
+  header.writeUInt16LE(0, 28);
+  return Buffer.concat([header, name, content]);
+}
+
+function zipCentralHeader(
+  path: string,
+  content: Buffer,
+  localHeaderOffset: number,
+  externalAttributes: number
+): Buffer {
+  const name = Buffer.from(path, "utf8");
+  const header = Buffer.alloc(46);
+  header.writeUInt32LE(CENTRAL_DIR_SIGNATURE, 0);
+  header.writeUInt16LE(20, 4);
+  header.writeUInt16LE(20, 6);
+  header.writeUInt16LE(0x0800, 8);
+  header.writeUInt16LE(0, 10);
+  header.writeUInt16LE(0, 12);
+  header.writeUInt16LE(0, 14);
+  header.writeUInt32LE(crc32(content), 16);
+  header.writeUInt32LE(content.length, 20);
+  header.writeUInt32LE(content.length, 24);
+  header.writeUInt16LE(name.length, 28);
+  header.writeUInt16LE(0, 30);
+  header.writeUInt16LE(0, 32);
+  header.writeUInt16LE(0, 34);
+  header.writeUInt16LE(0, 36);
+  header.writeUInt32LE(externalAttributes, 38);
+  header.writeUInt32LE(localHeaderOffset, 42);
+  return Buffer.concat([header, name]);
+}
+
+export function rewriteSkillZipSkillMd(buffer: Buffer, skillMdPath: string, skillMdContent: string): Buffer {
+  const { entries, errors } = parseCentralDirectory(buffer);
+  if (errors.length > 0) {
+    throw new Error(errors[0].message);
+  }
+
+  const files = entries.filter((entry) => !entry.isDirectory && !isIgnoredZipEntry(entry.path));
+  const localParts: Buffer[] = [];
+  const centralParts: Buffer[] = [];
+  let offset = 0;
+
+  for (const entry of files) {
+    const content = entry.path === skillMdPath
+      ? Buffer.from(skillMdContent, "utf8")
+      : readEntry(buffer, entry);
+    const local = zipLocalHeader(entry.path, content);
+    const central = zipCentralHeader(entry.path, content, offset, entry.externalAttributes);
+    localParts.push(local);
+    centralParts.push(central);
+    offset += local.length;
+  }
+
+  const centralDirectory = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(EOCD_SIGNATURE, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(files.length, 8);
+  eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(centralDirectory.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...localParts, centralDirectory, eocd]);
+}
+
+export function validateSkillZip(
+  buffer: Buffer,
+  options: { validateSkillMdContent?: boolean } = {}
+): SkillZipValidationResult {
+  const shouldValidateSkillMd = options.validateSkillMdContent !== false;
   if (buffer.length === 0) {
     return {
       valid: false,
@@ -256,8 +364,10 @@ export function validateSkillZip(buffer: Buffer): SkillZipValidationResult {
     } else {
       try {
         skillMdContent = readEntry(buffer, skillMdEntry).toString("utf8");
-        const skillMdValidation = validateSkillMd(skillMdContent);
-        errors.push(...skillMdValidation.errors);
+        if (shouldValidateSkillMd) {
+          const skillMdValidation = validateSkillMd(skillMdContent);
+          errors.push(...skillMdValidation.errors);
+        }
       } catch (err) {
         errors.push(error("SKILL.md", err instanceof Error ? err.message : "SKILL.md 解压失败"));
       }

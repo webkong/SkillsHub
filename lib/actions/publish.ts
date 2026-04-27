@@ -142,11 +142,8 @@ export async function publishSkill(
   // 4. 查找或创建分类
   let category = await prisma.category.findUnique({ where: { slug: categorySlug } });
   if (!category) {
-    category = await prisma.category.findFirst({ where: { slug: "other" } });
-  }
-  if (!category) {
     category = await prisma.category.create({
-      data: { name: "其他", slug: "other", icon: "🔧" },
+      data: { name: categorySlug || "其他", slug: categorySlug || "other", icon: "🔧" },
     });
   }
 
