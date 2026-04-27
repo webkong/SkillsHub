@@ -21,7 +21,7 @@ export default function NewSkillPage() {
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
-  const [selectedFile, setSelectedFile] = useState<{ name: string; size: number } | null>(null)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [visibility, setVisibility] = useState<"PRIVATE" | "PUBLIC">("PRIVATE")
   const [namespaceType, setNamespaceType] = useState<"user" | "group">("user")
   const [groupId, setGroupId] = useState("")
@@ -63,11 +63,35 @@ export default function NewSkillPage() {
       .catch(() => {})
   }, [])
 
-  const upload = useCallback((file: File) => {
-    setSelectedFile({ name: file.name, size: file.size })
+  const selectFile = useCallback((file: File) => {
     const validationError = validateFile(file)
+    setSelectedFile(file)
+    setSuccess(false)
+    setProgress(0)
     if (validationError) {
       setError(validationError)
+      return
+    }
+
+    setError(null)
+  }, [])
+
+  const upload = useCallback(() => {
+    if (!selectedFile) {
+      setError("请先选择 zip 文件")
+      return
+    }
+    const validationError = validateFile(selectedFile)
+    if (validationError) {
+      setError(validationError)
+      return
+    }
+    if (!namespaceInfo.username) {
+      setError("发布前请先设置 Skill 路径用户名")
+      return
+    }
+    if (namespaceType === "group" && !groupId) {
+      setError("请选择发布分组")
       return
     }
 
@@ -77,7 +101,7 @@ export default function NewSkillPage() {
     setProgress(0)
 
     const formData = new FormData()
-    formData.append("file", file)
+    formData.append("file", selectedFile)
     formData.append("visibility", visibility)
     formData.append("namespaceType", namespaceType)
     formData.append("version", version)
@@ -124,20 +148,20 @@ export default function NewSkillPage() {
     }
 
     xhr.send(formData)
-  }, [router, visibility, namespaceType, groupId, version, effectiveCategory])
+  }, [router, selectedFile, visibility, namespaceType, groupId, version, effectiveCategory, namespaceInfo.username])
 
   const handleDrop = useCallback((event: React.DragEvent) => {
     event.preventDefault()
     setDragOver(false)
     const file = event.dataTransfer.files[0]
-    if (file) upload(file)
-  }, [upload])
+    if (file) selectFile(file)
+  }, [selectFile])
 
   const handleFileSelect = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
-    if (file) upload(file)
+    if (file) selectFile(file)
     event.target.value = ""
-  }, [upload])
+  }, [selectFile])
 
   return (
     <div className="flex flex-col h-[calc(100vh-3.5rem-3rem)]">
@@ -297,11 +321,21 @@ export default function NewSkillPage() {
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <p className="font-mono text-sm text-foreground">拖拽 .zip 文件到此处，或点击选择文件</p>
+                  <p className="font-mono text-sm text-foreground">
+                    {selectedFile ? selectedFile.name : "拖拽 .zip 文件到此处，或点击选择文件"}
+                  </p>
                   <p className="font-mono text-xs text-muted-foreground">zip 内需包含符合规范的 SKILL.md，文件大小 ≤50MB</p>
                 </div>
               )}
             </div>
+            <button
+              type="button"
+              onClick={upload}
+              disabled={uploading || !selectedFile}
+              className="w-full rounded border border-primary bg-primary/10 px-4 py-2.5 font-mono text-sm text-primary transition-colors hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:border-border disabled:bg-muted/30 disabled:text-muted-foreground"
+            >
+              {uploading ? `发布中... ${progress}%` : "提交发布"}
+            </button>
           </div>
         </div>
 
@@ -349,7 +383,9 @@ export default function NewSkillPage() {
           <span className="font-mono text-xs text-primary">✓ 发布成功！正在跳转...</span>
         )}
         {!error && !success && namespaceInfo.username && (
-          <span className="font-mono text-xs text-muted-foreground">等待上传 zip 包</span>
+          <span className="font-mono text-xs text-muted-foreground">
+            {selectedFile ? "已选择 zip 包，点击提交发布" : "等待选择 zip 包"}
+          </span>
         )}
 
         <div className="flex-1" />
