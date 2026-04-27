@@ -157,12 +157,6 @@ export default function NewSkillPage() {
           <span className="rounded bg-primary/10 px-3 py-1 text-primary">
             zip 包模式
           </span>
-          <Link
-            href="/dashboard/skills/new/editor"
-            className="rounded px-3 py-1 text-muted-foreground hover:text-foreground transition-colors"
-          >
-            Monaco 编辑器模式
-          </Link>
         </div>
       </div>
 
@@ -174,6 +168,59 @@ export default function NewSkillPage() {
           <div className="flex-1 min-h-0 bg-card p-4 space-y-4 overflow-auto">
             <div className="rounded border border-border bg-background p-4">
               <div className="grid gap-3">
+                <div>
+                  <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Visibility</label>
+                  <div className="grid grid-cols-2 gap-2 rounded border border-border bg-muted/30 p-1 font-mono text-sm">
+                    <button
+                      type="button"
+                      onClick={() => setVisibility("PRIVATE")}
+                      className={`rounded px-3 py-2 transition-colors ${visibility === "PRIVATE" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      私有
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVisibility("PUBLIC")}
+                      className={`rounded px-3 py-2 transition-colors ${visibility === "PUBLIC" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      公开
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Namespace</label>
+                  <div className="grid grid-cols-2 gap-2 rounded border border-border bg-muted/30 p-1 font-mono text-sm">
+                    <button
+                      type="button"
+                      onClick={() => setNamespaceType("user")}
+                      className={`rounded px-3 py-2 transition-colors ${namespaceType === "user" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      @{namespaceInfo.username || "未设置"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNamespaceType("group")}
+                      className={`rounded px-3 py-2 transition-colors ${namespaceType === "group" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      分组
+                    </button>
+                  </div>
+                </div>
+                {namespaceType === "group" && (
+                  <div>
+                    <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Group</label>
+                    <select
+                      value={groupId}
+                      onChange={(e) => setGroupId(e.target.value)}
+                      className="w-full rounded border border-border bg-background px-3 py-2 font-mono text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">选择分组</option>
+                      {namespaceInfo.groups.map((group) => (
+                        <option key={group.id} value={group.id}>@{group.slug} · {group.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div>
                   <label className="mb-1 block font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Owner</label>
                   <div className="rounded border border-border bg-muted/40 px-3 py-2 font-mono text-sm text-foreground">
@@ -288,53 +335,6 @@ export default function NewSkillPage() {
       </div>
 
       <div className="flex items-center gap-3 border-t border-border px-4 py-2.5 bg-card">
-        <div className="flex items-center gap-1 rounded border border-border bg-background p-1 font-mono text-xs">
-          <button
-            type="button"
-            onClick={() => setVisibility("PRIVATE")}
-            className={`rounded px-2 py-1 ${visibility === "PRIVATE" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
-          >
-            私有
-          </button>
-          <button
-            type="button"
-            onClick={() => setVisibility("PUBLIC")}
-            className={`rounded px-2 py-1 ${visibility === "PUBLIC" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
-          >
-            公开
-          </button>
-        </div>
-
-        <div className="flex items-center gap-1 rounded border border-border bg-background p-1 font-mono text-xs">
-          <button
-            type="button"
-            onClick={() => setNamespaceType("user")}
-            className={`rounded px-2 py-1 ${namespaceType === "user" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
-          >
-            @{namespaceInfo.username || "未设置"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setNamespaceType("group")}
-            className={`rounded px-2 py-1 ${namespaceType === "group" ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}
-          >
-            分组
-          </button>
-        </div>
-
-        {namespaceType === "group" && (
-          <select
-            value={groupId}
-            onChange={(e) => setGroupId(e.target.value)}
-            className="rounded border border-border bg-muted px-2 py-1.5 font-mono text-xs text-foreground focus:outline-none focus:border-primary"
-          >
-            <option value="">选择分组</option>
-            {namespaceInfo.groups.map((group) => (
-              <option key={group.id} value={group.id}>@{group.slug} · {group.name}</option>
-            ))}
-          </select>
-        )}
-
         {error && (
           <span className="font-mono text-xs text-destructive">{error}</span>
         )}
