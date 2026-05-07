@@ -40,7 +40,7 @@ export function loadConfig(): CliConfig {
   }
 
   const defaultConfig: CliConfig = {
-    apiUrl: process.env.SKILLSHUB_API_URL || "http://localhost:3000",
+    apiUrl: process.env.SKILLSHUB_API_URL || "https://skillshub.dev",
     skills: {},
   }
   saveConfig(defaultConfig)

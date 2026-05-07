@@ -30,7 +30,8 @@
     "docker:up:external": "docker compose -f docker-compose.external.yml up -d --build",
     "docker:up:s3": "docker compose --profile s3 up -d --build",
     "docker:logs": "docker compose logs -f app",
-    "docker:down": "docker compose down"
+    "docker:down": "docker compose down",
+    "test:e2e": "playwright test --config e2e/playwright.config.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.1",

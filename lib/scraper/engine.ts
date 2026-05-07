@@ -6,25 +6,9 @@ import { mapCategory } from "./category-mapper";
 import { deduplicate, applyDedupeResult } from "./deduplicator";
 import { mergeTencentData } from "./merge";
 import * as queue from "./queue";
-import { SkillsMPAdapter } from "./adapters/skillsmp";
-import { ClawHubAdapter } from "./adapters/clawhub";
-import { TencentAdapter } from "./adapters/tencent";
-import { SkillHubClubAdapter } from "./adapters/skillhub-club";
+import { createAdapter } from "./adapter-registry";
 
 const MAX_CONSECUTIVE_ERRORS = 50;
-
-function createAdapter(source: ScrapeSource): ScrapeAdapter {
-  switch (source) {
-    case "skillsmp":
-      return new SkillsMPAdapter();
-    case "clawhub":
-      return new ClawHubAdapter();
-    case "tencent":
-      return new TencentAdapter();
-    case "skillhub_club":
-      return new SkillHubClubAdapter();
-  }
-}
 
 /**
  * 处理一批原始数据：存储 → 标准化 → 分类映射 → 去重 → 写入

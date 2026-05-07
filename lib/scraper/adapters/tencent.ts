@@ -79,22 +79,34 @@ export class TencentAdapter implements ScrapeAdapter {
       const data: TencentResponse = await res.json();
       if (data.code !== 0 || !data.data?.skills?.length) return null;
 
-      const items: RawSkillItem[] = data.data.skills.map((s) => ({
-        name: s.name,
-        description: s.description,
-        tags: [
-          `zh:${s.description_zh || ""}`,
-          `cat:${s.category || ""}`,
-          `score:${s.score || 0}`,
-        ],
-        author: s.ownerName ? `@${s.ownerName}` : undefined,
-        version: s.version || undefined,
-        stars: s.stars || 0,
-        downloads: s.downloads || 0,
-        category: s.category || undefined,
-        githubUrl: undefined,
-        sourceUrl: s.homepage || `https://skillhub.tencent.com`,
-      }));
+      const items: RawSkillItem[] = data.data.skills.map((s) => {
+        // 从 homepage 或 source 字段提取 GitHub URL
+        let githubUrl: string | undefined;
+        const candidates = [s.homepage, s.source].filter(Boolean);
+        for (const url of candidates) {
+          if (url && /github\.com\/[^/]+\/[^/]+/.test(url)) {
+            githubUrl = url.replace(/\.git$/, "");
+            break;
+          }
+        }
+
+        return {
+          name: s.name,
+          description: s.description,
+          tags: [
+            `zh:${s.description_zh || ""}`,
+            `cat:${s.category || ""}`,
+            `score:${s.score || 0}`,
+          ],
+          author: s.ownerName ? `@${s.ownerName}` : undefined,
+          version: s.version || undefined,
+          stars: s.stars || 0,
+          downloads: s.downloads || 0,
+          category: s.category || undefined,
+          githubUrl,
+          sourceUrl: s.homepage || `https://skillhub.tencent.com`,
+        };
+      });
 
       return { items, total: data.data.total };
     } catch {

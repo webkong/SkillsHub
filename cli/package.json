@@ -12,6 +12,15 @@
     "build": "tsc",
     "prepublishOnly": "npm run build"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/webkong/SkillsHub.git",
+    "directory": "cli"
+  },
+  "homepage": "https://github.com/webkong/SkillsHub/tree/main/cli#readme",
+  "bugs": {
+    "url": "https://github.com/webkong/SkillsHub/issues"
+  },
   "keywords": [
     "ai",
     "agent",
@@ -31,5 +40,8 @@
   "license": "MIT",
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
   }
 }

@@ -114,15 +114,8 @@ export class SkillsMPAdapter implements ScrapeAdapter {
         // 日期
         const dateMatch = text.match(/\d{4}-\d{2}-\d{2}/);
 
-        // GitHub URL：从 href 路径推断 org/repo
-        // 格式: /skills/org-repo-path-to-skill-md
-        const slugPart = href.replace(/^\/skills\//, "");
-        const segments = slugPart.split("-");
-        let githubUrl: string | undefined;
-        if (segments.length >= 2) {
-          // 尝试提取 org 和 repo（前两段）
-          githubUrl = `https://github.com/${segments[0]}/${segments[1]}`;
-        }
+        // GitHub URL：不从 slug 推断（不准确），留给 github-sync 后续补全
+        const githubUrl: string | undefined = undefined;
 
         items.push({
           name,

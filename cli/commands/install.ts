@@ -88,14 +88,18 @@ async function downloadViaTarball(
 
   for (const branch of branches) {
     const url = `https://github.com/${owner}/${repo}/archive/refs/heads/${branch}.tar.gz`
+    process.stdout.write(`  ↓ Downloading tarball (${branch})...`)
     const res = await fetch(url, {
       headers: { "User-Agent": "skillshub-cli" },
       redirect: "follow",
     })
     if (res.ok) {
       tarBuffer = Buffer.from(await res.arrayBuffer())
+      const sizeMB = (tarBuffer.length / 1024 / 1024).toFixed(1)
+      process.stdout.write(` ${sizeMB}MB\n`)
       break
     }
+    process.stdout.write(` not found\n`)
   }
 
   if (!tarBuffer) {
@@ -182,14 +186,27 @@ async function downloadViaContentsAPI(
   target: RepoTarget,
   targetDir: string
 ): Promise<number> {
-  return downloadContentsRecursive(target.owner, target.repo, targetDir, target.subPath)
+  const counter = { current: 0 }
+  const count = await downloadContentsRecursive(target.owner, target.repo, targetDir, target.subPath, counter)
+  clearProgress()
+  return count
+}
+
+function showProgress(current: number, fileName: string) {
+  const msg = `  ↓ [${current}] ${fileName}`
+  process.stdout.write(`\r${msg.padEnd(60)}`)
+}
+
+function clearProgress() {
+  process.stdout.write("\r" + " ".repeat(60) + "\r")
 }
 
 async function downloadContentsRecursive(
   owner: string,
   repo: string,
   targetDir: string,
-  subPath: string
+  subPath: string,
+  counter: { current: number }
 ): Promise<number> {
   const contents = await fetchGithubContents(owner, repo, subPath)
   let count = 0
@@ -198,8 +215,10 @@ async function downloadContentsRecursive(
     const localPath = path.join(targetDir, item.name)
     if (item.type === "dir") {
       fs.mkdirSync(localPath, { recursive: true })
-      count += await downloadContentsRecursive(owner, repo, localPath, item.path)
+      count += await downloadContentsRecursive(owner, repo, localPath, item.path, counter)
     } else if (item.type === "file" && item.download_url) {
+      counter.current++
+      showProgress(counter.current, item.name)
       const content = await downloadFileContent(item.download_url)
       fs.writeFileSync(localPath, content)
       count++
@@ -276,12 +295,19 @@ async function installSkillPayload(info: SkillInfo, targetDir: string): Promise<
   if (info.githubUrl) {
     const parsed = parseGithubUrl(info.githubUrl)
     if (parsed) {
-      console.log(`> Downloading ${info.slug}@${info.version} from GitHub fallback...`)
+      console.log(`> Downloading ${info.slug}@${info.version} from GitHub...`)
       return downloadSkillFiles(parsed, targetDir)
     }
   }
 
-  throw new Error("No package download URL returned by install API")
+  // Fallback: 如果 API 返回了 content（SKILL.md 内容），直接写入
+  if (info.content) {
+    console.log(`> Writing ${info.slug}@${info.version} SKILL.md from API content...`)
+    fs.writeFileSync(path.join(targetDir, "SKILL.md"), info.content)
+    return 1
+  }
+
+  throw new Error("No package URL, GitHub URL, or content available for this skill")
 }
 
 // ── Install command ─────────────────────────────────────────────────
@@ -315,9 +341,17 @@ Examples:
     info = await fetchSkillInfo(`${owner}/${slug}`)
     if (info.downloadUrl) {
       console.log(`> Resolved package via API (${info.storageProvider || "storage"})`)
+    } else if (info.githubUrl) {
+      console.log(`> Resolved GitHub URL via API`)
     }
   } catch (err) {
-    console.log(`> SkillsHub install API unavailable, trying GitHub fallback...`)
+    const msg = err instanceof Error ? err.message : String(err)
+    if (msg.includes("404") || msg.includes("未找到")) {
+      console.warn(`> Skill "${owner}/${slug}" not found in SkillsHub registry`)
+      console.log(`> Trying direct GitHub download...`)
+    } else {
+      console.log(`> SkillsHub API unavailable (${msg}), trying GitHub fallback...`)
+    }
   }
 
   const defaultDir = path.join(
@@ -344,6 +378,16 @@ Examples:
       fileCount = await downloadSkillFiles(target, skillDir)
     }
     console.log(`> Download complete, ${fileCount} files`)
+
+    // 验证安装完整性
+    if (fileCount === 0) {
+      fs.rmSync(skillDir, { recursive: true, force: true })
+      console.error("Error: No files were downloaded. The skill may not exist or the repository is empty.")
+      process.exit(1)
+    }
+    if (!findSkillMd(skillDir)) {
+      console.warn("⚠ Warning: SKILL.md not found in installed files. The skill may be incomplete.")
+    }
 
     const config = loadConfig()
     config.skills[`${owner}/${slug}`] = {

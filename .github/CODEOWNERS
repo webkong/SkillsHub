@@ -1,0 +1,20 @@
+# Default owner for all files
+* @webkong
+
+# Core business logic
+/lib/ @webkong
+/app/api/ @webkong
+
+# CLI
+/cli/ @webkong
+
+# Scraper engine
+/lib/scraper/ @webkong
+
+# Database schema
+/prisma/ @webkong
+
+# Infrastructure
+/Dockerfile @webkong
+/docker-compose*.yml @webkong
+/.github/workflows/ @webkong

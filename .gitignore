@@ -36,3 +36,6 @@ logs/
 
 # Local Kiro specs/steering files should not be published.
 .kiro/
+
+# Coverage reports
+coverage/
