@@ -62,6 +62,7 @@ COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
 COPY package.json pnpm-lock.yaml prisma.config.ts tsconfig.json ./
 COPY prisma ./prisma
+COPY scripts ./scripts
 COPY docker/standalone-entrypoint.sh /usr/local/bin/standalone-entrypoint.sh
 RUN chmod +x /usr/local/bin/standalone-entrypoint.sh
 VOLUME ["/data"]

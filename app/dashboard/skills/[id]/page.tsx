@@ -16,15 +16,6 @@ export default async function SkillDetailPage({ params }: Props) {
   const session = await auth()
   if (!session?.user?.id) redirect("/auth/login")
 
-  const role = (session.user as unknown as { role: string }).role ?? "USER"
-  if (role !== "DEVELOPER" && role !== "ADMIN") {
-    return (
-      <TerminalWindow title="skills/detail">
-        <p className="text-destructive">$ error: 需要 Developer 角色才能编辑 Skill</p>
-      </TerminalWindow>
-    )
-  }
-
   const skill = await prisma.skill.findUnique({
     where: { id: params.id },
     select: {

@@ -83,6 +83,9 @@ export class ClawHubAdapter implements ScrapeAdapter {
     let retries = 0;
     let consecutiveSkips = 0;
     const MAX_CONSECUTIVE_SKIPS = 50; // 增量模式连续 50 条已存在则停止
+    const seenSlugs = new Set<string>();
+    let consecutiveDuplicatePages = 0;
+    const MAX_DUPLICATE_PAGES = 3; // 全量模式连续 3 页全重复则停止
 
     // 增量模式：获取本地最新的 updatedAt 时间戳
     let lastSyncTime: Date | null = null;
@@ -148,6 +151,22 @@ export class ClawHubAdapter implements ScrapeAdapter {
           yield items;
           totalProcessed += items.length;
           onProgress({ processed: totalProcessed, total: 0 });
+        }
+
+        // 全量模式：检测重复页，防止 Convex API hasMore 永远为 true 的无限循环
+        if (mode === "full") {
+          const newSlugs = items.filter((i) => {
+            const slug = i.sourceUrl;
+            if (seenSlugs.has(slug)) return false;
+            seenSlugs.add(slug);
+            return true;
+          });
+          if (newSlugs.length === 0) {
+            consecutiveDuplicatePages++;
+            if (consecutiveDuplicatePages >= MAX_DUPLICATE_PAGES) break;
+          } else {
+            consecutiveDuplicatePages = 0;
+          }
         }
 
         // 增量模式：检查是否可以提前停止

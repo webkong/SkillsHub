@@ -14,16 +14,6 @@ export default async function SkillsPage({ searchParams }: Props) {
   const session = await auth()
   if (!session?.user?.id) redirect("/auth/login")
 
-  const role = (session.user as unknown as { role: string }).role ?? "USER"
-  if (role !== "DEVELOPER" && role !== "ADMIN") {
-    return (
-      <TerminalWindow title="skills">
-        <p className="text-destructive">$ error: 需要 Developer 角色才能访问 Skill 管理</p>
-        <p className="text-muted-foreground mt-2">请联系管理员升级您的账户角色。</p>
-      </TerminalWindow>
-    )
-  }
-
   const status = searchParams.status
   const where: Record<string, unknown> = { authorId: session.user.id }
   if (status === "published") where.isPublished = true
